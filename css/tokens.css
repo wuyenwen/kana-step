@@ -1,0 +1,130 @@
+/* ==========================================================================
+   KanaStep 五十音日常 — Design Tokens
+   柔和日系和紙美學 × 防挫折溫和色彩 × iPhone / iPad 原生手感
+   ========================================================================== */
+
+:root {
+  /* --- Surface & Background (和紙與純白卡片) --- */
+  --bg-washi: #FAF8F5;
+  --bg-washi-subtle: #F3EFE9;
+  --bg-washi-deep: #EBE4DA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #FCFBF9;
+  --bg-glass: rgba(250, 248, 245, 0.86);
+  --bg-glass-card: rgba(255, 255, 255, 0.92);
+  --bg-overlay: rgba(43, 45, 66, 0.44);
+
+  /* --- Brand & Semantic Colors (防挫折柔和調色盤) --- */
+  /* 柔和櫻珊瑚主色 */
+  --color-primary: #D96B52;
+  --color-primary-hover: #C85B43;
+  --color-primary-active: #B44D36;
+  --color-primary-soft: #FDF0EC;
+  --color-primary-soft-hover: #FBE3DC;
+  --color-primary-border: #F2C7BA;
+  --color-primary-glow: rgba(217, 107, 82, 0.24);
+
+  /* 抹茶綠：掌握、完成與每日打卡 */
+  --color-matcha: #4D8B6F;
+  --color-matcha-dark: #3B7058;
+  --color-matcha-soft: #EBF5F0;
+  --color-matcha-border: #B5DAC7;
+  --color-matcha-glow: rgba(77, 139, 111, 0.22);
+
+  /* 溫柔琥珀色：錯題提醒、待複習（不刺眼、不懲罰） */
+  --color-amber: #D99432;
+  --color-amber-dark: #9E6514;
+  --color-amber-soft: #FEF6E8;
+  --color-amber-border: #F2D29B;
+
+  /* 輔助靛青淡色：平片假名配對、音讀標籤 */
+  --color-indigo: #5A6B8C;
+  --color-indigo-soft: #EFF2F7;
+  --color-indigo-border: #D4DCEB;
+
+  /* --- Text Hierarchy (墨灰高對比) --- */
+  --text-ink: #2B2D42;
+  --text-secondary: #5A5E75;
+  --text-muted: #84889E;
+  --text-inverse: #FFFFFF;
+
+  /* --- Borders & Dividers --- */
+  --border-subtle: #EAE4DC;
+  --border-default: #DDD5CA;
+  --border-strong: #C9BFB2;
+
+  /* --- Typography --- */
+  --font-sans: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-kana: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', 'BIZ UDPGothic', 'PingFang TC', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-base: 1rem;       /* 16px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 1.875rem;    /* 30px */
+  --text-4xl: 2.5rem;      /* 40px */
+  --text-kana-lg: 3.5rem;  /* 56px */
+  --text-kana-xl: 5.5rem;  /* 88px */
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+
+  /* --- Spacing Scale --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* --- Border Radius --- */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  /* --- Shadows (暖色墨影，輕盈有層次) --- */
+  --shadow-xs: 0 1px 2px rgba(43, 45, 66, 0.05);
+  --shadow-sm: 0 2px 8px rgba(43, 45, 66, 0.06), 0 1px 2px rgba(43, 45, 66, 0.04);
+  --shadow-card: 0 4px 16px rgba(43, 45, 66, 0.06), 0 1px 3px rgba(43, 45, 66, 0.04);
+  --shadow-md: 0 8px 24px rgba(43, 45, 66, 0.09), 0 2px 6px rgba(43, 45, 66, 0.04);
+  --shadow-lg: 0 18px 44px rgba(43, 45, 66, 0.16), 0 4px 12px rgba(43, 45, 66, 0.06);
+  --shadow-primary: 0 6px 18px rgba(217, 107, 82, 0.28);
+  --shadow-matcha: 0 6px 18px rgba(77, 139, 111, 0.26);
+
+  /* --- Layout & iOS Safe Area --- */
+  --touch-min: 44px;
+  --topbar-height: 58px;
+  --bottomnav-height: 66px;
+  --sidebar-width-md: 96px;
+  --sidebar-width-lg: 216px;
+  --content-max-width: 960px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* --- Z-index Layers --- */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-topbar: 40;
+  --z-modal: 100;
+  --z-toast: 200;
+
+  /* --- Motion --- */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 240ms;
+  --duration-slow: 420ms;
+}

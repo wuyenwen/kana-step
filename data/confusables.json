@@ -1,0 +1,116 @@
+{
+  "sets": [
+    {
+      "id": "conf-h-a-o",
+      "title": "あ vs お",
+      "script": "hiragana",
+      "kanaIds": ["h-a", "h-o"],
+      "tip": "看右上方有沒有「小白球」：「お」右上角多一點（像打高爾夫球喔！），中間是一筆連下去；「あ」沒有那一點，下方像「の」獨立繞出來。"
+    },
+    {
+      "id": "conf-h-nu-me",
+      "title": "ぬ vs め",
+      "script": "hiragana",
+      "kanaIds": ["h-nu", "h-me"],
+      "tip": "看尾巴有沒有打結：「ぬ」像麵條（Noodles）尾端多捲一個小圈圈；「め」尾巴乾乾淨淨沒有結，口訣「め（沒）有尾巴」！"
+    },
+    {
+      "id": "conf-h-re-wa-ne",
+      "title": "れ vs わ vs ね",
+      "script": "hiragana",
+      "kanaIds": ["h-re", "h-wa", "h-ne"],
+      "tip": "三兄弟只看右半邊尾巴：「れ」尾巴向外翹起來踢腿；「わ」像大肚子圓弧往內彎（wa）；「ね」像貓咪（neko）把尾巴捲起來打一個小圓結。"
+    },
+    {
+      "id": "conf-h-ha-ho",
+      "title": "は vs ほ",
+      "script": "hiragana",
+      "kanaIds": ["h-ha", "h-ho"],
+      "tip": "數右邊有幾條橫線：「は」只有一條橫線；「ほ」多戴一頂帽子有兩條橫線（且豎筆不出頭）。"
+    },
+    {
+      "id": "conf-h-sa-chi",
+      "title": "さ vs ち",
+      "script": "hiragana",
+      "kanaIds": ["h-sa", "h-chi"],
+      "tip": "看圓肚子鼓向哪一邊：「さ」像朝左邊微笑（斜豎往右下）；「ち」像數字「5」，圓肚子整個鼓向右邊！"
+    },
+    {
+      "id": "conf-h-ki-sa",
+      "title": "き vs さ",
+      "script": "hiragana",
+      "kanaIds": ["h-ki", "h-sa"],
+      "tip": "數上方橫線數量：「き」像鑰匙（Key）有兩排齒（兩條橫線）；「さ」只有一條橫線。"
+    },
+    {
+      "id": "conf-k-shi-tsu",
+      "title": "シ vs ツ",
+      "script": "katakana",
+      "kanaIds": ["k-shi", "k-tsu"],
+      "tip": "記口訣「シ看右、ツ看下」：「シ」兩點上下直排，長筆從左下往上挑（順著平假名し的方向）；「ツ」兩點左右橫排，長筆從右上往下撇（順著平假名つ的方向）。"
+    },
+    {
+      "id": "conf-k-so-n",
+      "title": "ソ vs ン",
+      "script": "katakana",
+      "kanaIds": ["k-so", "k-n"],
+      "tip": "和シ／ツ同一套規則：「ソ」短點偏直、長筆從右上往下掃；「ン」短點偏平、長筆從左下往上挑（像獨眼往右邊微笑）。"
+    },
+    {
+      "id": "conf-k-u-wa",
+      "title": "ウ vs ワ",
+      "script": "katakana",
+      "kanaIds": ["k-u", "k-wa"],
+      "tip": "看頭頂有沒有小煙囪：「ウ（屋頂）」頭頂多了一根短豎；「ワ（水杯）」頭頂是平的，沒有突起。"
+    },
+    {
+      "id": "conf-k-ku-ke-ta",
+      "title": "ク vs ケ vs タ",
+      "script": "katakana",
+      "kanaIds": ["k-ku", "k-ke", "k-ta"],
+      "tip": "三個都很像「7」加一撇：「ク」最乾淨，中間什麼都沒有；「タ」像夕字，肚子中間多一點；「ケ」像 K 字，右上方橫線往外伸出頭。"
+    },
+    {
+      "id": "conf-k-no-me",
+      "title": "ノ vs メ",
+      "script": "katakana",
+      "kanaIds": ["k-no", "k-me"],
+      "tip": "看有沒有交叉：「ノ」就是孤單的一長撇；「メ」多了一斜筆穿過變成一個「×」叉叉。"
+    },
+    {
+      "id": "conf-k-ko-yu",
+      "title": "コ vs ユ",
+      "script": "katakana",
+      "kanaIds": ["k-ko", "k-yu"],
+      "tip": "看底線有沒有突出去：「コ」上下一樣寬、方正收齊；「ユ」底線明顯左右突出來，像浮在水面上的潛水艇。"
+    },
+    {
+      "id": "conf-h-ru-ro",
+      "title": "る vs ろ",
+      "script": "hiragana",
+      "kanaIds": ["h-ru", "h-ro"],
+      "tip": "兩個都像數字「3」：「る」把紅寶石（Ruby）「留」在尾端捲成一個小圓圈；「ろ」尾端空空沒有圈圈。"
+    },
+    {
+      "id": "conf-h-ma-ho",
+      "title": "ま vs ほ",
+      "script": "hiragana",
+      "kanaIds": ["h-ma", "h-ho"],
+      "tip": "「ほ」左邊多一豎且上面不出頭；「ま」沒有左豎，而且中間那一豎會穿過最上面橫線「出頭」（像媽媽綁包頭）。"
+    },
+    {
+      "id": "conf-k-a-ma",
+      "title": "ア vs マ",
+      "script": "katakana",
+      "kanaIds": ["k-a", "k-ma"],
+      "tip": "看下面那一筆的寫法：「ア」中間是一條往左下彎的長撇；「マ」則是折向內側後在底部點一短點。"
+    },
+    {
+      "id": "conf-k-nu-su",
+      "title": "ヌ vs ス",
+      "script": "katakana",
+      "kanaIds": ["k-nu", "k-su"],
+      "tip": "看斜筆有沒有穿過去：「ス」斜點從撇的中段往右下長出來、不會穿過去；「ヌ（又）」斜筆直接穿過長撇交叉。"
+    }
+  ]
+}

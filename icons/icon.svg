@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="KanaStep 五十音日常">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDFB"/>
+      <stop offset="100%" stop-color="#F5EFE6"/>
+    </linearGradient>
+    <linearGradient id="stampGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E57E65"/>
+      <stop offset="100%" stop-color="#CF5E45"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#2B2D42" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed Washi background (safe for iOS squircle & maskable icons) -->
+  <rect width="512" height="512" fill="url(#bgGrad)"/>
+
+  <!-- Subtle decorative corners -->
+  <circle cx="436" cy="76" r="64" fill="#D96B52" fill-opacity="0.07"/>
+  <circle cx="80" cy="436" r="76" fill="#4D8B6F" fill-opacity="0.08"/>
+
+  <!-- Central coral-sakura stamp inside maskable 80% safe zone -->
+  <rect x="86" y="86" width="340" height="340" rx="84" fill="url(#stampGrad)" filter="url(#softShadow)"/>
+
+  <!-- Faint genkouyoushi crosshair lines inside the stamp -->
+  <line x1="256" y1="116" x2="256" y2="396" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="8 8"/>
+  <line x1="116" y1="256" x2="396" y2="256" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="8 8"/>
+
+  <!-- Bold Japanese Hiragana あ -->
+  <text
+    x="256"
+    y="272"
+    text-anchor="middle"
+    dominant-baseline="central"
+    fill="#FFFFFF"
+    font-family="'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', 'Meiryo', sans-serif"
+    font-size="226"
+    font-weight="700"
+  >あ</text>
+
+  <!-- Matcha green daily check-in step accent -->
+  <circle cx="378" cy="378" r="46" fill="#FAF8F5"/>
+  <circle cx="378" cy="378" r="36" fill="#4D8B6F"/>
+  <path d="M362 379 L373 390 L396 366" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

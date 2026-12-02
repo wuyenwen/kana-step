@@ -1,0 +1,328 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "phase": "階段一・平假名",
+      "title": "あ行：日語的五個基礎母音",
+      "subtitle": "零壓力起點！先記住最重要的 5 個母音，今天就能拼出第一個日文詞",
+      "targetKanaIds": ["h-a", "h-i", "h-u", "h-e", "h-o"],
+      "reviewDays": [],
+      "miniWords": [
+        {"word": "あい", "romaji": "ai", "meaning": "愛"},
+        {"word": "いえ", "romaji": "ie", "meaning": "房子"},
+        {"word": "うえ", "romaji": "ue", "meaning": "上面"},
+        {"word": "あお", "romaji": "ao", "meaning": "藍色"}
+      ],
+      "encouragement": "太棒了！你完成了最難的「第一步」！光用今天學的 5 個字，你已經能看懂「愛」和「房子」了，明天繼續輕鬆前進！"
+    },
+    {
+      "day": 2,
+      "phase": "階段一・平假名",
+      "title": "か行：清脆好記的 K 家族",
+      "subtitle": "發音像注音 ㄎ，搭配昨天母音立刻變出超多日常單字",
+      "targetKanaIds": ["h-ka", "h-ki", "h-ku", "h-ke", "h-ko"],
+      "reviewDays": [1],
+      "miniWords": [
+        {"word": "あき", "romaji": "aki", "meaning": "秋天"},
+        {"word": "いけ", "romaji": "ike", "meaning": "池塘"},
+        {"word": "えき", "romaji": "eki", "meaning": "車站"},
+        {"word": "こえ", "romaji": "koe", "meaning": "聲音"}
+      ],
+      "encouragement": "連續第 2 天打卡成功！你現在已經認識 10 個平假名，下次去日本看到「えき（車站）」一定一眼認出來！"
+    },
+    {
+      "day": 3,
+      "phase": "階段一・平假名",
+      "title": "さ行：超實用的 S 家族",
+      "subtitle": "認識壽司的「すし」！記得「し」念 shi，特別輕柔好聽",
+      "targetKanaIds": ["h-sa", "h-shi", "h-su", "h-se", "h-so"],
+      "reviewDays": [2],
+      "miniWords": [
+        {"word": "すし", "romaji": "sushi", "meaning": "壽司"},
+        {"word": "かさ", "romaji": "kasa", "meaning": "雨傘"},
+        {"word": "あさ", "romaji": "asa", "meaning": "早上"},
+        {"word": "せかい", "romaji": "sekai", "meaning": "世界"}
+      ],
+      "encouragement": "完成第 3 天！你已經認識 15 個假名，連「すし（壽司）」和「せかい（世界）」都會讀了，這個節奏超穩！"
+    },
+    {
+      "day": 4,
+      "phase": "階段一・平假名",
+      "title": "た行：注意兩個特別發音",
+      "subtitle": "ち念 chi、つ念 tsu，搭配圖像口訣 5 秒就能分清楚",
+      "targetKanaIds": ["h-ta", "h-chi", "h-tsu", "h-te", "h-to"],
+      "reviewDays": [3, 1],
+      "miniWords": [
+        {"word": "くつ", "romaji": "kutsu", "meaning": "鞋子"},
+        {"word": "つき", "romaji": "tsuki", "meaning": "月亮"},
+        {"word": "した", "romaji": "shita", "meaning": "下面"},
+        {"word": "うた", "romaji": "uta", "meaning": "歌曲"}
+      ],
+      "encouragement": "4 天達標、20 字到手！今天還順便複習了第 1 天與第 3 天的字，忘記一兩個完全正常，多看幾次就會黏在腦海裡！"
+    },
+    {
+      "day": 5,
+      "phase": "階段一・平假名",
+      "title": "な行：可愛貓咪與禁止標誌",
+      "subtitle": "學完「ねこ（貓）」和「の（的）」，馬上能讀懂街頭超多招牌",
+      "targetKanaIds": ["h-na", "h-ni", "h-nu", "h-ne", "h-no"],
+      "reviewDays": [4, 2],
+      "miniWords": [
+        {"word": "ねこ", "romaji": "neko", "meaning": "貓咪"},
+        {"word": "いぬ", "romaji": "inu", "meaning": "狗狗"},
+        {"word": "なつ", "romaji": "natsu", "meaning": "夏天"},
+        {"word": "さかな", "romaji": "sakana", "meaning": "魚"}
+      ],
+      "encouragement": "平假名已經過半啦（25/46）！以前可能背到這裡就想放棄，但你每天只花幾分鐘就輕鬆走到一半，真的超厲害！"
+    },
+    {
+      "day": 6,
+      "phase": "階段一・平假名",
+      "title": "は行：小心「は」和「ほ」雙胞胎",
+      "subtitle": "記住「ふ」念輕吹氣的 fu，還有「ほ」比「は」多一頂帽子",
+      "targetKanaIds": ["h-ha", "h-hi", "h-fu", "h-he", "h-ho"],
+      "reviewDays": [5, 3],
+      "miniWords": [
+        {"word": "はな", "romaji": "hana", "meaning": "花朵"},
+        {"word": "ほし", "romaji": "hoshi", "meaning": "星星"},
+        {"word": "ひと", "romaji": "hito", "meaning": "人"},
+        {"word": "ふね", "romaji": "fune", "meaning": "船"}
+      ],
+      "encouragement": "30 個平假名達成！把容易搞混的「は／ほ」拿來對比著看，反而比死背更容易記住，明天見！"
+    },
+    {
+      "day": 7,
+      "phase": "階段一・平假名",
+      "title": "ま行：滿一週！解鎖可愛食物詞",
+      "subtitle": "用「め（沒尾巴）」分清楚「め」與「ぬ」，輕鬆突破大魔王",
+      "targetKanaIds": ["h-ma", "h-mi", "h-mu", "h-me", "h-mo"],
+      "reviewDays": [6, 4],
+      "miniWords": [
+        {"word": "うみ", "romaji": "umi", "meaning": "大海"},
+        {"word": "もも", "romaji": "momo", "meaning": "桃子"},
+        {"word": "あめ", "romaji": "ame", "meaning": "雨／糖果"},
+        {"word": "みみ", "romaji": "mimi", "meaning": "耳朵"}
+      ],
+      "encouragement": "恭喜完成滿滿第一週 7 天挑戰！你已經累積 35 個平假名，養成每天一點點的好習慣，這就是學成日語的真正秘訣！"
+    },
+    {
+      "day": 8,
+      "phase": "階段一・平假名",
+      "title": "や行：輕鬆小休！只有 3 個字",
+      "subtitle": "今天只有 や・ゆ・よ 三個字，讓你喘口氣同時複習前面學過的假名",
+      "targetKanaIds": ["h-ya", "h-yu", "h-yo"],
+      "reviewDays": [7, 5, 1],
+      "miniWords": [
+        {"word": "やま", "romaji": "yama", "meaning": "山"},
+        {"word": "ゆき", "romaji": "yuki", "meaning": "雪"},
+        {"word": "へや", "romaji": "heya", "meaning": "房間"},
+        {"word": "やすみ", "romaji": "yasumi", "meaning": "休息／放假"}
+      ],
+      "encouragement": "呼～輕鬆拿下的 3 字小確幸日！順便把第 1 天的母音再複習一遍，長期記憶已經悄悄建立起來囉！"
+    },
+    {
+      "day": 9,
+      "phase": "階段一・平假名",
+      "title": "ら行：倒數第二行，攻克「る／ろ」",
+      "subtitle": "日語 R 音輕輕彈舌像 L，順便用口訣把「れ・ね」與「る・ろ」分清楚",
+      "targetKanaIds": ["h-ra", "h-ri", "h-ru", "h-re", "h-ro"],
+      "reviewDays": [8, 6, 2],
+      "miniWords": [
+        {"word": "そら", "romaji": "sora", "meaning": "天空"},
+        {"word": "とり", "romaji": "tori", "meaning": "小鳥"},
+        {"word": "しろ", "romaji": "shiro", "meaning": "白色"},
+        {"word": "よる", "romaji": "yoru", "meaning": "夜晚"}
+      ],
+      "encouragement": "43/46 了！距離把整張平假名表收進口袋只剩最後 3 個字，明天一起迎接平假名大圓滿吧！"
+    },
+    {
+      "day": 10,
+      "phase": "階段一・平假名",
+      "title": "わ行與ん：平假名 46 字全制霸！",
+      "subtitle": "最後 3 個字！學完就能讀「わたし（我）」與「にほん（日本）」",
+      "targetKanaIds": ["h-wa", "h-wo", "h-n"],
+      "reviewDays": [9, 7, 3],
+      "miniWords": [
+        {"word": "わたし", "romaji": "watashi", "meaning": "我"},
+        {"word": "ほん", "romaji": "hon", "meaning": "書本"},
+        {"word": "にほん", "romaji": "nihon", "meaning": "日本"},
+        {"word": "かわ", "romaji": "kawa", "meaning": "河流"}
+      ],
+      "encouragement": "🎉 恭喜平假名 46 字全數解鎖！這是過去很多人卡關數月的地方，你用 10 天溫柔且紮實地走完了，給自己一個大掌聲！"
+    },
+    {
+      "day": 11,
+      "phase": "階段二・片假名",
+      "title": "ア行：進入外來語的酷炫世界",
+      "subtitle": "片假名和英文發音超搭！先從筆畫俐落的 5 個母音開始",
+      "targetKanaIds": ["k-a", "k-i", "k-u", "k-e", "k-o"],
+      "reviewDays": [10, 8, 4],
+      "miniWords": [
+        {"word": "エア", "romaji": "ea", "meaning": "空氣（Air）"},
+        {"word": "アイ", "romaji": "ai", "meaning": "眼睛（Eye）"},
+        {"word": "アオ", "romaji": "ao", "meaning": "藍色"},
+        {"word": "ウエ", "romaji": "ue", "meaning": "上方"}
+      ],
+      "encouragement": "片假名第一天輕鬆過關！有沒有發現片假名筆畫很少、稜角分明，其實比想像中親切得多？"
+    },
+    {
+      "day": 12,
+      "phase": "階段二・片假名",
+      "title": "カ行：甜點時間！讀懂「ケーキ」",
+      "subtitle": "カ和か幾乎長一樣，今天就用「蛋糕」和「可可」來記憶吧",
+      "targetKanaIds": ["k-ka", "k-ki", "k-ku", "k-ke", "k-ko"],
+      "reviewDays": [11, 9, 5],
+      "miniWords": [
+        {"word": "ケーキ", "romaji": "ke-ki", "meaning": "蛋糕（Cake）"},
+        {"word": "ココア", "romaji": "kokoa", "meaning": "熱可可（Cocoa）"},
+        {"word": "キウイ", "romaji": "kiui", "meaning": "奇異果（Kiwi）"},
+        {"word": "イカ", "romaji": "ika", "meaning": "花枝"}
+      ],
+      "encouragement": "甜點單字入手！「ー」在片假名裡代表拉長音，你已經看懂日本咖啡廳菜單上的「ケーキ（蛋糕）」囉！"
+    },
+    {
+      "day": 13,
+      "phase": "階段二・片假名",
+      "title": "サ行＋タ：冰淇淋與計程車",
+      "subtitle": "今天認識「アイス（冰淇淋）」，順便先把超像「夕」的「タ」學起來",
+      "targetKanaIds": ["k-sa", "k-shi", "k-su", "k-se", "k-so", "k-ta"],
+      "reviewDays": [12, 10, 6],
+      "miniWords": [
+        {"word": "アイス", "romaji": "aisu", "meaning": "冰淇淋（Ice）"},
+        {"word": "タクシー", "romaji": "takushi-", "meaning": "計程車（Taxi）"},
+        {"word": "スキー", "romaji": "suki-", "meaning": "滑雪（Ski）"},
+        {"word": "スイカ", "romaji": "suika", "meaning": "西瓜"}
+      ],
+      "encouragement": "太順手了吧！結合外來語單字背片假名，大腦會用聲音幫你記形狀，效果比乾背快三倍！"
+    },
+    {
+      "day": 14,
+      "phase": "階段二・片假名",
+      "title": "チ〜ト＋ナ・ニ：直球對決「シ／ツ」",
+      "subtitle": "今天學會「ツ」和數字「ニ（二）」，用上下筆畫方向秒殺シ與ツ！",
+      "targetKanaIds": ["k-chi", "k-tsu", "k-te", "k-to", "k-na", "k-ni"],
+      "reviewDays": [13, 11, 7],
+      "miniWords": [
+        {"word": "テスト", "romaji": "tesuto", "meaning": "測驗（Test）"},
+        {"word": "テニス", "romaji": "tenisu", "meaning": "網球（Tennis）"},
+        {"word": "ツナ", "romaji": "tsuna", "meaning": "鮪魚（Tuna）"},
+        {"word": "テキスト", "romaji": "tekisuto", "meaning": "課本（Text）"}
+      ],
+      "encouragement": "22 個片假名解鎖！今天初次見到片假名大魔王「シ vs ツ」，先有印象就好，之後測驗會一直陪你練到反射記住！"
+    },
+    {
+      "day": 15,
+      "phase": "階段二・片假名",
+      "title": "ヌ〜ノ＋ハ〜フ：來杯「コーヒー」吧",
+      "subtitle": "今天滿滿生活單字：咖啡、筆記本、領帶、刀子，一次看懂！",
+      "targetKanaIds": ["k-nu", "k-ne", "k-no", "k-ha", "k-hi", "k-fu"],
+      "reviewDays": [14, 12, 8],
+      "miniWords": [
+        {"word": "コーヒー", "romaji": "ko-hi-", "meaning": "咖啡（Coffee）"},
+        {"word": "ノート", "romaji": "no-to", "meaning": "筆記本（Note）"},
+        {"word": "ナイフ", "romaji": "naifu", "meaning": "刀子（Knife）"},
+        {"word": "ネクタイ", "romaji": "nekutai", "meaning": "領帶（Necktie）"}
+      ],
+      "encouragement": "恭喜邁過第 15 天！現在走進日本超商，飲料櫃上最常出現的「コーヒー」你一眼就能秒讀了！"
+    },
+    {
+      "day": 16,
+      "phase": "階段二・片假名",
+      "title": "ヘ・ホ＋マ〜メ：動畫與番茄",
+      "subtitle": "ヘ和平假名長得一模一樣直接送分！今天學看懂「アニメ（動畫）」",
+      "targetKanaIds": ["k-he", "k-ho", "k-ma", "k-mi", "k-mu", "k-me"],
+      "reviewDays": [15, 13, 9],
+      "miniWords": [
+        {"word": "アニメ", "romaji": "anime", "meaning": "動畫（Anime）"},
+        {"word": "トマト", "romaji": "tomato", "meaning": "番茄（Tomato）"},
+        {"word": "ハム", "romaji": "hamu", "meaning": "火腿（Ham）"},
+        {"word": "チーム", "romaji": "chi-mu", "meaning": "團隊（Team）"}
+      ],
+      "encouragement": "片假名已經累積 34/46 囉！記得「ノ」是一撇、「メ」是叉叉，這兩個好記的視覺對比超有用！"
+    },
+    {
+      "day": 17,
+      "phase": "階段二・片假名",
+      "title": "モ＋ヤ〜ヨ＋ラ・リ：拍張「カメラ」美照",
+      "subtitle": "解鎖相機、備忘錄與鮮奶油，片假名只剩最後一天就全數完成",
+      "targetKanaIds": ["k-mo", "k-ya", "k-yu", "k-yo", "k-ra", "k-ri"],
+      "reviewDays": [16, 14, 10],
+      "miniWords": [
+        {"word": "カメラ", "romaji": "kamera", "meaning": "相機（Camera）"},
+        {"word": "メモ", "romaji": "memo", "meaning": "備忘錄（Memo）"},
+        {"word": "クリーム", "romaji": "kuri-mu", "meaning": "鮮奶油（Cream）"},
+        {"word": "タイヤ", "romaji": "taiya", "meaning": "輪胎（Tire）"}
+      ],
+      "encouragement": "40 個片假名達成！明天學完最後 6 個字，你的清音 92 字（46 平＋46 片）就全部到齊了！"
+    },
+    {
+      "day": 18,
+      "phase": "階段二・片假名",
+      "title": "ル〜ロ＋ワ〜ン：片假名 46 字大圓滿！",
+      "subtitle": "拿下最後 6 字，連同旅遊必看單字「ホテル」「トイレ」一次收服",
+      "targetKanaIds": ["k-ru", "k-re", "k-ro", "k-wa", "k-wo", "k-n"],
+      "reviewDays": [17, 15, 11],
+      "miniWords": [
+        {"word": "ホテル", "romaji": "hoteru", "meaning": "飯店（Hotel）"},
+        {"word": "トイレ", "romaji": "toire", "meaning": "洗手間（Toilet）"},
+        {"word": "レモン", "romaji": "remon", "meaning": "檸檬（Lemon）"},
+        {"word": "ワイン", "romaji": "wain", "meaning": "葡萄酒（Wine）"}
+      ],
+      "encouragement": "🎊 太神了！46 平假名＋46 片假名＝92 個基礎五十音你全部學完了！接下來 3 天只需掌握「加記號」的小規則就畢業囉！"
+    },
+    {
+      "day": 19,
+      "phase": "階段三・進階與畢業",
+      "title": "濁音與半濁音：一個規則秒懂 50 字",
+      "subtitle": "免死背！か→が、さ→ざ、た→だ、は→ば（加兩點）與 は→ぱ（加圓圈）",
+      "targetKanaIds": [
+        "h-ga", "h-za", "h-ji", "h-da", "h-ba", "h-pa",
+        "k-ga", "k-ji", "k-ba", "k-pa"
+      ],
+      "reviewDays": [18, 16, 12],
+      "miniWords": [
+        {"word": "ごはん", "romaji": "gohan", "meaning": "米飯"},
+        {"word": "かぞく", "romaji": "kazoku", "meaning": "家人"},
+        {"word": "パン", "romaji": "pan", "meaning": "麵包"},
+        {"word": "バス", "romaji": "basu", "meaning": "公車"}
+      ],
+      "encouragement": "有沒有超有成就感？只是學會「加兩點、加圓圈」的規律，你的認字量瞬間暴增 50 個，現在能讀的日文單字翻倍啦！"
+    },
+    {
+      "day": 20,
+      "phase": "階段三・進階與畢業",
+      "title": "拗音規則與易混淆假名特訓",
+      "subtitle": "「い段＋小ゃゅょ」合成一音（如 おちゃ、ジュース），並征服最易搞混的假名！",
+      "targetKanaIds": [
+        "h-kya", "h-sha", "h-cha", "h-nya", "h-rya", "h-ja",
+        "k-sha", "k-ju"
+      ],
+      "reviewDays": [19, 17, 13],
+      "miniWords": [
+        {"word": "おちゃ", "romaji": "ocha", "meaning": "茶"},
+        {"word": "しゃしん", "romaji": "shashin", "meaning": "照片"},
+        {"word": "りょこう", "romaji": "ryokou", "meaning": "旅行"},
+        {"word": "ジュース", "romaji": "ju-su", "meaning": "果汁"}
+      ],
+      "encouragement": "倒數第二天完勝！拗音其實就是兩個認識的字快速拼在一起，去「易混淆特訓」再刷一輪，明天就能自信畢業！"
+    },
+    {
+      "day": 21,
+      "phase": "階段三・進階與畢業",
+      "title": "五十音畢業綜合挑戰",
+      "subtitle": "重溫 4 組終極魔王假名並完成畢業綜合測驗，正式告別五十音卡關魔咒！",
+      "targetKanaIds": [
+        "h-a", "h-o", "h-nu", "h-me",
+        "k-shi", "k-tsu", "k-so", "k-n"
+      ],
+      "reviewDays": [20, 18, 14],
+      "miniWords": [
+        {"word": "ありがとう", "romaji": "arigatou", "meaning": "謝謝"},
+        {"word": "おはよう", "romaji": "ohayou", "meaning": "早安"},
+        {"word": "メニュー", "romaji": "menyu-", "meaning": "菜單"},
+        {"word": "ラーメン", "romaji": "ra-men", "meaning": "拉麵"}
+      ],
+      "encouragement": "🎓 恭喜你從 21 天五十音計畫光榮畢業！從今以後你再也不是「學日語總是半途而廢」的人了，這張五十音地圖已經真正屬於你！"
+    }
+  ]
+}
