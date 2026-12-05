@@ -2419,27 +2419,33 @@ function renderSyncModal() {
       </div>
     </div>
 
-    <div class="stack-sm">
-      <h3 style="margin-bottom:0;">📱 iPhone ⇄ iPad ⇄ S24 Ultra 同步碼</h3>
-      <p class="muted-text" style="margin-bottom:0;">免註冊帳號也能三裝置同步！複製同步碼傳給自己（AirDrop、LINE、備忘錄），貼到另一台裝置即可還原進度，並保留各裝置原本的顯示模式。</p>
-      <textarea id="sync-export-area" class="sync-textarea" readonly rows="3" aria-label="目前進度同步碼">${escapeHtml(syncCode)}</textarea>
-      <div class="row-actions">
-        <button type="button" class="btn btn-primary btn-sm" data-action="copy-sync-code">📋 一鍵複製同步碼</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="download-backup">⬇️ 下載 .json 備份</button>
-      </div>
-    </div>
+    <details class="advanced-backup-details">
+      <summary>📦 進階：離線手動備份與還原（選用）</summary>
+      <div class="stack-md" style="padding-top: 10px;">
+        <p class="muted-text" style="margin-bottom:0;">已啟用 Google Drive 自動同步時平常無需使用，僅供離線或本機 .json 冷備份。</p>
 
-    <div class="stack-sm">
-      <h3 style="margin-bottom:0;">🔄 貼上同步碼或匯入備份檔</h3>
-      <textarea id="sync-import-area" class="sync-textarea" rows="3" placeholder="在此貼上從另一台裝置複製的 KANASTEP1:... 同步碼"></textarea>
-      <div class="row-actions">
-        <button type="button" class="btn btn-matcha btn-sm" data-action="import-sync-code">✨ 貼上同步碼還原</button>
-        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-          📂 匯入 .json 檔
-          <input type="file" id="import-json-input" accept=".json,application/json" hidden>
-        </label>
+        <div class="stack-sm">
+          <h3 style="margin-bottom:0;font-size:var(--text-base);">📱 手動進度同步碼（KANASTEP1:...）</h3>
+          <textarea id="sync-export-area" class="sync-textarea" readonly rows="3" aria-label="目前進度同步碼">${escapeHtml(syncCode)}</textarea>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="copy-sync-code">📋 一鍵複製同步碼</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="download-backup">⬇️ 下載 .json 備份</button>
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <h3 style="margin-bottom:0;font-size:var(--text-base);">🔄 貼上同步碼或匯入備份檔</h3>
+          <textarea id="sync-import-area" class="sync-textarea" rows="3" placeholder="在此貼上從另一台裝置複製的 KANASTEP1:... 同步碼"></textarea>
+          <div class="row-actions">
+            <button type="button" class="btn btn-matcha btn-sm" data-action="import-sync-code">✨ 貼上同步碼還原</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              📂 匯入 .json 檔
+              <input type="file" id="import-json-input" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
       </div>
-    </div>
+    </details>
 
     <div class="stack-sm" style="padding-top:12px;border-top:1px solid var(--border-subtle);">
       <h3 style="margin-bottom:0;">⚠️ 重置進度</h3>

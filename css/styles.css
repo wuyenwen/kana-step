@@ -2455,6 +2455,84 @@ a {
   color: var(--color-matcha-dark);
 }
 
+/* 進階：離線手動同步碼與 .json 冷備份（預設收合、柔和低干擾） */
+.advanced-backup-details {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-washi);
+  border: 1px dashed var(--border-default);
+  padding: 4px 14px;
+  transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.advanced-backup-details[open] {
+  background: var(--bg-surface);
+  border-style: solid;
+  border-color: var(--border-subtle);
+  padding: 4px 14px var(--space-4);
+  box-shadow: var(--shadow-xs);
+}
+
+.advanced-backup-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--touch-min);
+  padding: 6px 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: color var(--duration-fast) ease;
+}
+
+.advanced-backup-details > summary:hover,
+.advanced-backup-details[open] > summary {
+  color: var(--text-ink);
+}
+
+.advanced-backup-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-backup-details > summary::after {
+  content: '▾';
+  flex-shrink: 0;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  transition: transform var(--duration-fast) ease;
+}
+
+.advanced-backup-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.advanced-backup-details[open] > summary {
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: var(--space-3);
+}
+
+.advanced-backup-details > :not(summary) {
+  min-width: 0;
+}
+
+.advanced-backup-details > :not(summary) + :not(summary) {
+  margin-top: var(--space-3);
+}
+
+.advanced-backup-details .row-actions {
+  gap: 8px;
+}
+
+.advanced-backup-details .row-actions .btn {
+  flex: 1 1 132px;
+  min-height: var(--touch-min);
+}
+
 /* --------------------------------------------------------------------------
    11. Responsive — Compact & Small Phones (<= 430px / <= 380px)
    確保 390px iPhone 與 412px Galaxy S24 Ultra 頂部列含裝置標籤零溢出

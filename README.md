@@ -176,7 +176,8 @@
 > 本設定與聲線、手寫筆偏好皆獨立儲存於每台裝置本機（`kanastep_device_prefs_v1`），**跨裝置雲端同步、匯入同步碼或重置學習紀錄時，都不會覆蓋各裝置自己的顯示模式與手寫筆偏好**。
 
 ### 免設定手動同步備案（不使用 Google Drive 時）
-1. **同步碼同步**：在設定視窗點 **「📋 一鍵複製同步碼」**（產生 `KANASTEP1:...`），傳到另一台裝置貼入並點 **「✨ 貼上同步碼還原」**。
+為讓設定畫面更清爽不混淆，舊版手動進度同步碼與 `.json` 檔案備份現已預設收納於設定視窗最底部的 **「📦 進階：離線手動備份與還原（選用）」** 折疊區塊中，點開即可使用：
+1. **同步碼同步**：點 **「📋 一鍵複製同步碼」**（產生 `KANASTEP1:...`），傳到另一台裝置展開同區塊貼入並點 **「✨ 貼上同步碼還原」**。
 2. **`.json` 備份檔**：點 **「⬇️ 下載 .json 備份」** 存入雲端或本機檔案，在另一台裝置點 **「📂 匯入 .json 檔」** 還原。
 3. **重置進度**：視窗最下方提供需點擊兩次確認的 **「重置所有學習紀錄」** 功能，避免誤觸清除。
 
@@ -210,7 +211,7 @@ node tests/verify-data.mjs
 kana-step/
 ├── index.html                    # PWA 入口頁面（含 5 分頁導覽、同步微指示燈與安裝提示列）
 ├── manifest.json                 # Web App Manifest（含 maskable 圖示與 4 組桌面快捷方式）
-├── sw.js                         # Service Worker v4.1.0（23 項預快取＋MP3 Cache-First＋放行跨網域）
+├── sw.js                         # Service Worker v4.2.0（23 項預快取＋MP3 Cache-First＋放行跨網域）
 ├── README.md                     # 部署與三裝置／發音特訓／Google Drive 同步指南（本檔案）
 ├── google-apps-script/
 │   └── Code.gs                   # Google Apps Script 端點（自動存於 /日文學習/KanaStep/progress.json）
