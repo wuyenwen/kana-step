@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanastep-v3.0.0';
+const CACHE_NAME = 'kanastep-v4.0.0';
 const AUDIO_CACHE_NAME = 'kanastep-audio-v1';
 
 const PRECACHE_ASSETS = [
@@ -13,6 +13,7 @@ const PRECACHE_ASSETS = [
   './js/canvas.js',
   './js/quiz.js',
   './js/pronunciation.js',
+  './js/drive-sync.js',
   './data/kana-data.json',
   './data/curriculum-plan.json',
   './data/confusables.json',
@@ -49,10 +50,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
+
+  // Strictly pass through all cross-origin requests (e.g. script.google.com, script.googleusercontent.com)
+  // and all non-GET requests (e.g. POST sync payloads) without intercepting!
   if (url.origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
 
   // Dynamic Cache-First for ./audio/**/*.mp3 so played pronunciation clips stay cached offline
   if (url.pathname.includes('/audio/') && url.pathname.endsWith('.mp3')) {

@@ -6,6 +6,26 @@ const VALID_DEVICE_MODES = ['auto', 'iphone', 'ipad', 's24ultra'];
 const VALID_NIB_SIZES = ['fine', 'medium', 'bold'];
 const VALID_VOICES = ['female', 'male', 'system'];
 
+// Subscribers notified whenever learning progress mutates (used by background Google Drive auto-sync)
+const progressChangeListeners = new Set();
+
+export function onProgressChanged(listener) {
+  if (typeof listener === 'function') {
+    progressChangeListeners.add(listener);
+  }
+  return () => progressChangeListeners.delete(listener);
+}
+
+function notifyProgressChanged(state) {
+  for (const fn of progressChangeListeners) {
+    try {
+      fn(state);
+    } catch {
+      // Never let sync listener break local save
+    }
+  }
+}
+
 export function getLocalDateString(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -25,7 +45,7 @@ export function createDefaultDevicePrefs() {
     deviceMode: 'auto', // 'auto' | 'iphone' | 'ipad' | 's24ultra'
     stylusOnly: false,
     nibSize: null, // null = auto per device ('fine' on s24ultra/ipad, 'medium' on iphone)
-    voiceMode: 'female' // 'female' (七海) | 'male' (慶太) | 'system'
+    voiceMode: 'female' // 'female' | 'male' | 'system'
   };
 }
 
@@ -70,28 +90,23 @@ export function detectDevice() {
   const minDim = Math.min(w, h);
   const maxDim = Math.max(w, h);
 
-  // Explicit Galaxy S24 Ultra / S Ultra models
   if (/SM-S928|SM-S918|SM-S908|Galaxy\s*S2[234]\s*Ultra/i.test(ua)) {
     return 's24ultra';
   }
 
-  // Explicit iPad (including iPadOS desktop-class Safari reporting Macintosh + touch)
   if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)) {
     return 'ipad';
   }
 
-  // Explicit iPhone / iPod
   if (/iPhone|iPod/i.test(ua)) {
     return 'iphone';
   }
 
-  // Android devices: distinguish tablet vs tall flagship phone (S24 Ultra)
   if (/Android/i.test(ua)) {
     if (minDim >= 650) return 'ipad';
     return 's24ultra';
   }
 
-  // Viewport fallback (e.g. responsive preview, headless testing, desktop browsers)
   if (minDim >= 700) {
     return 'ipad';
   }
@@ -113,18 +128,18 @@ export function resolveEffectiveNibSize(prefs, activeDevice) {
   if (VALID_NIB_SIZES.includes(prefs?.nibSize)) {
     return prefs.nibSize;
   }
-  // Best default nib thickness per device: S Pen & Apple Pencil feel crispest with 'fine'
   return activeDevice === 's24ultra' || activeDevice === 'ipad' ? 'fine' : 'medium';
 }
 
-// ---------- Learning Progress State (Synced across devices) ----------
+// ---------- Learning Progress State (Synced across devices, backward compatible) ----------
 export function createDefaultState() {
   return {
     version: 1,
+    updatedAt: 0,
     currentDay: 1,
     unlockedDay: 1,
     settings: {
-      speechRate: 'normal', // 'normal' (0.95) | 'slow' (0.6)
+      speechRate: 'normal', // 'normal' | 'slow'
       showGuide: true
     },
     streak: {
@@ -132,9 +147,11 @@ export function createDefaultState() {
       lastCheckInDate: null,
       historyDates: []
     },
+    studyDates: [],
     days: {},
     mastery: {},
-    mistakes: {}
+    mistakes: {},
+    mistakeMeta: {}
   };
 }
 
@@ -154,28 +171,58 @@ export function createDefaultDayProgress() {
   };
 }
 
-function normalizeState(raw) {
+function clampDay(value, fallback = 1) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(1, Math.min(21, Math.floor(num)));
+}
+
+export function normalizeState(raw) {
   const base = createDefaultState();
   if (!raw || typeof raw !== 'object') return base;
 
+  const mergedHistoryDates = [
+    ...new Set([
+      ...(Array.isArray(raw.streak?.historyDates) ? raw.streak.historyDates : []),
+      ...(Array.isArray(raw.studyDates) ? raw.studyDates : [])
+    ].filter((d) => typeof d === 'string' && d.trim()))
+  ].sort();
+
+  const lastDate =
+    typeof raw.streak?.lastCheckInDate === 'string'
+      ? raw.streak.lastCheckInDate
+      : typeof raw.lastStudyDate === 'string'
+      ? raw.lastStudyDate
+      : mergedHistoryDates.length > 0
+      ? mergedHistoryDates[mergedHistoryDates.length - 1]
+      : null;
+
+  const rawStreakCount =
+    typeof raw.streak === 'number'
+      ? raw.streak
+      : Number.isFinite(raw.streak?.count)
+      ? raw.streak.count
+      : 0;
+
   const state = {
     version: 1,
+    updatedAt: Number.isFinite(raw.updatedAt) ? Math.max(0, Math.floor(raw.updatedAt)) : 0,
     currentDay: clampDay(raw.currentDay, 1),
     unlockedDay: clampDay(raw.unlockedDay, 1),
     settings: {
-      speechRate: raw.settings?.speechRate === 'slow' ? 'slow' : 'normal',
+      speechRate: raw.settings?.speechRate === 'slow' || raw.settings?.slowSpeech === true ? 'slow' : 'normal',
       showGuide: typeof raw.settings?.showGuide === 'boolean' ? raw.settings.showGuide : true
     },
     streak: {
-      count: Number.isFinite(raw.streak?.count) ? Math.max(0, Math.floor(raw.streak.count)) : 0,
-      lastCheckInDate: typeof raw.streak?.lastCheckInDate === 'string' ? raw.streak.lastCheckInDate : null,
-      historyDates: Array.isArray(raw.streak?.historyDates)
-        ? [...new Set(raw.streak.historyDates.filter((d) => typeof d === 'string'))]
-        : []
+      count: Math.max(0, Math.floor(rawStreakCount)),
+      lastCheckInDate: lastDate,
+      historyDates: mergedHistoryDates
     },
+    studyDates: mergedHistoryDates,
     days: {},
     mastery: {},
-    mistakes: {}
+    mistakes: {},
+    mistakeMeta: {}
   };
 
   if (raw.days && typeof raw.days === 'object') {
@@ -218,13 +265,29 @@ function normalizeState(raw) {
     }
   }
 
-  return state;
-}
+  if (raw.mistakeMeta && typeof raw.mistakeMeta === 'object') {
+    for (const [k, v] of Object.entries(raw.mistakeMeta)) {
+      if (typeof k === 'string' && v && typeof v === 'object') {
+        state.mistakeMeta[k] = {
+          updatedAt: Number.isFinite(v.updatedAt) ? Math.max(0, Math.floor(v.updatedAt)) : 0,
+          resolvedAt: Number.isFinite(v.resolvedAt) ? Math.max(0, Math.floor(v.resolvedAt)) : 0
+        };
+      }
+    }
+  }
 
-function clampDay(value, fallback = 1) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(1, Math.min(21, Math.floor(num)));
+  // Backfill mistakeMeta timestamps for legacy mistakes missing meta
+  for (const [k, v] of Object.entries(state.mistakes)) {
+    if (!state.mistakeMeta[k]) {
+      const parsed = Date.parse(v.lastWrongAt);
+      state.mistakeMeta[k] = {
+        updatedAt: Number.isFinite(parsed) ? parsed : 0,
+        resolvedAt: 0
+      };
+    }
+  }
+
+  return state;
 }
 
 export function loadState() {
@@ -237,18 +300,52 @@ export function loadState() {
   }
 }
 
-export function saveState(state) {
+export function saveState(state, options = {}) {
+  const { silent = false, touchTimestamp = true } = options;
+  if (touchTimestamp) {
+    state.updatedAt = Date.now();
+  }
+  // Keep studyDates & streak.historyDates synchronized
+  const dates = [
+    ...new Set([
+      ...(Array.isArray(state.streak?.historyDates) ? state.streak.historyDates : []),
+      ...(Array.isArray(state.studyDates) ? state.studyDates : [])
+    ].filter((d) => typeof d === 'string' && d))
+  ].sort();
+  if (!state.streak) {
+    state.streak = { count: 0, lastCheckInDate: null, historyDates: [] };
+  }
+  state.streak.historyDates = dates;
+  state.studyDates = dates;
+
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!silent) {
+      notifyProgressChanged(state);
+    }
     return true;
   } catch {
     return false;
   }
 }
 
+export function getSyncableProgress(state = null) {
+  const source = state || loadState();
+  // Returns strictly learning progress (never includes kanastep_device_prefs_v1!)
+  return normalizeState(source);
+}
+
+export function applyMergedProgress(mergedState) {
+  // Never touches kanastep_device_prefs_v1 (deviceMode, stylusOnly, nibSize, voiceMode)
+  const normalized = normalizeState(mergedState);
+  saveState(normalized, { silent: true, touchTimestamp: false });
+  return normalized;
+}
+
 export function resetState() {
   const fresh = createDefaultState();
-  saveState(fresh);
+  fresh.updatedAt = Date.now();
+  saveState(fresh, { silent: true, touchTimestamp: false });
   return fresh;
 }
 
@@ -285,7 +382,9 @@ function updateStreakOnCheckIn(state) {
   state.streak.lastCheckInDate = today;
   if (!state.streak.historyDates.includes(today)) {
     state.streak.historyDates.push(today);
+    state.streak.historyDates.sort();
   }
+  state.studyDates = [...state.streak.historyDates];
 }
 
 export function checkAndCompleteDay(state, dayNum) {
@@ -384,6 +483,8 @@ export function markKanaWritten(state, dayNum, kanaId, targetKanaIds = []) {
 
 export function recordKanaAnswer(state, kanaId, isCorrect) {
   if (!kanaId) return { clearedMistake: false, addedMistake: false };
+  const nowMs = Date.now();
+  if (!state.mistakeMeta) state.mistakeMeta = {};
 
   if (isCorrect) {
     const prevMastery = state.mastery[kanaId] || 0;
@@ -394,7 +495,16 @@ export function recordKanaAnswer(state, kanaId, isCorrect) {
       state.mistakes[kanaId].correctStreak = (state.mistakes[kanaId].correctStreak || 0) + 1;
       if (state.mistakes[kanaId].correctStreak >= 2) {
         delete state.mistakes[kanaId];
+        state.mistakeMeta[kanaId] = {
+          updatedAt: state.mistakeMeta[kanaId]?.updatedAt || 0,
+          resolvedAt: nowMs
+        };
         clearedMistake = true;
+      } else {
+        state.mistakeMeta[kanaId] = {
+          updatedAt: nowMs,
+          resolvedAt: state.mistakeMeta[kanaId]?.resolvedAt || 0
+        };
       }
     }
     saveState(state);
@@ -405,7 +515,11 @@ export function recordKanaAnswer(state, kanaId, isCorrect) {
   state.mistakes[kanaId] = {
     wrongCount: (prev?.wrongCount || 0) + 1,
     correctStreak: 0,
-    lastWrongAt: new Date().toISOString()
+    lastWrongAt: new Date(nowMs).toISOString()
+  };
+  state.mistakeMeta[kanaId] = {
+    updatedAt: nowMs,
+    resolvedAt: state.mistakeMeta[kanaId]?.resolvedAt || 0
   };
   saveState(state);
   return { clearedMistake: false, addedMistake: true };
@@ -444,8 +558,6 @@ export function getMasteredCount(state) {
   return Object.values(state.mastery || {}).filter((lvl) => lvl >= 2).length;
 }
 
-// UTF-8 safe Base64 encode/decode for cross-device iPhone <-> iPad <-> Galaxy S24 Ultra sync codes
-// Explicitly excludes local devicePrefs so target devices keep their own deviceMode & stylus settings!
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
   let binary = '';
@@ -497,9 +609,8 @@ export function importSyncCode(rawInput) {
     throw new Error('同步資料內容無效，無法還原');
   }
 
-  // Only updates learning progress state; DEVICE_PREFS_KEY is untouched!
   const normalized = normalizeState(parsed);
-  saveState(normalized);
+  saveState(normalized, { silent: false, touchTimestamp: false });
   return normalized;
 }
 

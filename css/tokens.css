@@ -63,6 +63,15 @@
   --record-rose-border: #F2BCBC;
   --record-rose-glow: rgba(214, 82, 82, 0.32);
 
+  /* Google Drive 雲端同步專屬柔和色票 */
+  --cloud-bg: linear-gradient(155deg, #F2FAF6 0%, #FFFFFF 56%, #F1F6FA 100%);
+  --cloud-border: #C3DFD2;
+  --cloud-dot-synced: #4D8B6F;
+  --cloud-dot-syncing: #D99432;
+  --cloud-dot-syncing-glow: rgba(217, 148, 50, 0.36);
+  --cloud-dot-offline: #9EA3B5;
+  --cloud-dot-error: #D66464;
+
   /* PWA 安裝提示背景 */
   --install-bg: linear-gradient(135deg, #FFF5F0 0%, #FFFFFF 58%, #EFF7F3 100%);
 

@@ -2,6 +2,9 @@ import {
   loadState,
   saveState,
   resetState,
+  onProgressChanged,
+  getSyncableProgress,
+  applyMergedProgress,
   loadDevicePrefs,
   saveDevicePrefs,
   resolveActiveDevice,
@@ -27,6 +30,14 @@ import { audioEngine } from './audio.js';
 import { WritingCanvas } from './canvas.js';
 import { generateQuizSession } from './quiz.js';
 import { VoiceRecorder, buildBlindDrillQuestion } from './pronunciation.js';
+import {
+  DriveSyncController,
+  loadDriveConfig,
+  saveDriveConfig,
+  exportDriveConfigCode,
+  importDriveConfigCode,
+  isDriveConfigured
+} from './drive-sync.js';
 
 const VALID_VIEWS = ['today', 'chart', 'speak', 'write', 'quiz'];
 
@@ -75,7 +86,9 @@ const app = {
   quizSession: null,
   quizFeedback: null,
 
-  // Modals & PWA install state
+  // Modals, Cloud Sync & PWA install state
+  driveSync: null,
+  showDriveToken: false,
   activeFlashcardId: null,
   resetConfirmArmed: false,
   deferredInstallPrompt: null,
@@ -2194,6 +2207,142 @@ function renderInstallGuideHtml() {
   `;
 }
 
+function formatLastSynced(isoStr) {
+  if (!isoStr) return '尚未同步';
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '尚未同步';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}/${dd} ${hh}:${min}`;
+  } catch {
+    return '尚未同步';
+  }
+}
+
+function getCloudDotState() {
+  const status = app.driveSync?.status || 'unconfigured';
+  if (status === 'unconfigured') return null;
+  if (['synced', 'syncing', 'offline', 'error'].includes(status)) return status;
+  return 'offline';
+}
+
+function updateCloudStatusUI() {
+  const dotState = getCloudDotState();
+  const topDot = document.getElementById('top-cloud-dot');
+  if (topDot) {
+    topDot.className = `top-cloud-dot${dotState ? ` ${dotState}` : ''}`;
+    topDot.hidden = !dotState;
+  }
+
+  const row = document.getElementById('cloud-status-row');
+  if (row) {
+    const cfg = loadDriveConfig();
+    const statusText = app.driveSync?.statusMessage || '尚未設定 Google Drive 同步';
+    const lastText = cfg.lastSyncedAt ? `最後同步：${formatLastSynced(cfg.lastSyncedAt)}` : '尚未同步';
+    row.innerHTML = `
+      <span style="display:inline-flex;align-items:center;gap:7px;">
+        <span class="cloud-dot ${dotState || 'offline'}" aria-hidden="true"></span>
+        <span>${escapeHtml(statusText)}</span>
+      </span>
+      <small>${escapeHtml(lastText)}</small>
+    `;
+  }
+}
+
+function readDriveFormIntoConfig() {
+  const current = loadDriveConfig();
+  const urlEl = document.getElementById('drive-script-url');
+  const tokenEl = document.getElementById('drive-token');
+  const autoEl = document.getElementById('drive-auto-sync');
+  return saveDriveConfig({
+    ...current,
+    scriptUrl: urlEl ? urlEl.value.trim() : current.scriptUrl,
+    token: tokenEl ? tokenEl.value.trim() : current.token,
+    autoSync: autoEl ? Boolean(autoEl.checked) : current.autoSync
+  });
+}
+
+function renderCloudSyncCardHtml() {
+  const cfg = loadDriveConfig();
+  const dotState = getCloudDotState();
+  const statusText = app.driveSync?.statusMessage || '尚未設定（設定後自動備份至 /日文學習/KanaStep）';
+  const lastText = cfg.lastSyncedAt ? `最後同步：${formatLastSynced(cfg.lastSyncedAt)}` : '尚未同步';
+  const tokenType = app.showDriveToken ? 'text' : 'password';
+
+  return `
+    <section class="cloud-sync-card" aria-label="Google Drive 自動同步設定">
+      <div class="row-between">
+        <div>
+          <h3 style="margin-bottom:2px;">☁️ Google Drive 自動同步</h3>
+          <small class="muted-text">自動智慧合併並存於 <code>/日文學習/KanaStep</code></small>
+        </div>
+        <span class="badge ${isDriveConfigured(cfg) ? 'badge-success' : ''}">
+          ${isDriveConfigured(cfg) ? '已設定' : '免伺服器方案'}
+        </span>
+      </div>
+
+      <div id="cloud-status-row" class="cloud-status-row" role="status">
+        <span style="display:inline-flex;align-items:center;gap:7px;">
+          <span class="cloud-dot ${dotState || 'offline'}" aria-hidden="true"></span>
+          <span>${escapeHtml(statusText)}</span>
+        </span>
+        <small>${escapeHtml(lastText)}</small>
+      </div>
+
+      <div class="cloud-form-group">
+        <label class="cloud-label" for="drive-script-url">
+          <span>Apps Script 網頁應用程式網址</span>
+        </label>
+        <input type="url" id="drive-script-url" class="cloud-input" value="${escapeHtml(cfg.scriptUrl)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="cloud-form-group">
+        <label class="cloud-label" for="drive-token">
+          <span>自訂同步金鑰（SECRET_TOKEN）</span>
+          <button type="button" class="btn btn-ghost btn-sm" style="min-height:28px;padding:2px 8px;" data-action="drive-toggle-token">
+            ${app.showDriveToken ? '🙈 隱藏' : '👁 顯示'}
+          </button>
+        </label>
+        <input type="${tokenType}" id="drive-token" class="cloud-input" value="${escapeHtml(cfg.token)}" placeholder="填入你在 Code.gs 設定的自訂金鑰" autocomplete="off" spellcheck="false">
+      </div>
+
+      <label class="cloud-toggle-row">
+        <span>進度更新時自動背景同步（智慧合併）</span>
+        <input type="checkbox" id="drive-auto-sync" ${cfg.autoSync ? 'checked' : ''}>
+      </label>
+
+      <div class="cloud-actions">
+        <button type="button" class="btn btn-secondary" data-action="drive-test">🔍 測試連線</button>
+        <button type="button" class="btn btn-matcha" data-action="drive-sync-now">☁️ 立即同步</button>
+        <button type="button" class="btn btn-primary" data-action="drive-copy-code">📋 複製雲端設定碼</button>
+      </div>
+
+      <div class="cloud-form-group">
+        <label class="cloud-label" for="drive-config-code-input">
+          <span>三裝置 3 秒配對：貼上他機的雲端設定碼</span>
+        </label>
+        <div class="row-actions" style="width:100%;">
+          <input type="text" id="drive-config-code-input" class="cloud-input" style="flex:1 1 180px;" placeholder="貼上 KANADRIVE1:... 設定碼" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn-secondary btn-sm" style="min-height:44px;" data-action="drive-import-code">📥 貼上雲端設定碼</button>
+        </div>
+      </div>
+
+      <details class="cloud-help-details">
+        <summary>📖 2 分鐘完成 Google Drive 自動同步設定（4 步驟）</summary>
+        <ol class="cloud-help-steps">
+          <li>開啟 <code>script.google.com</code> 新增專案，完整貼入本專案 <code>google-apps-script/Code.gs</code> 程式碼。</li>
+          <li>將開頭 <code>SECRET_TOKEN</code> 改成你自己的同步密碼（例如 <code>my-kana-2026</code>）並存檔。</li>
+          <li>點右上角「部署 → 新增部署作業 → 網頁應用程式」，設定執行身分「我」、存取權限「所有人」，授權後複製 <code>/exec</code> 網址。</li>
+          <li>貼入上方網址與金鑰並按「測試連線」，再用「複製雲端設定碼」傳給另外兩台裝置貼上即可三機自動同步！</li>
+        </ol>
+      </details>
+    </section>
+  `;
+}
+
 function renderSyncModal() {
   const dialog = document.getElementById('sync-dialog');
   if (!dialog) return;
@@ -2238,6 +2387,8 @@ function renderSyncModal() {
         <small class="muted-text">待複習字</small>
       </div>
     </div>
+
+    ${renderCloudSyncCardHtml()}
 
     <div class="stack-sm">
       <h3 style="margin-bottom:0;">🎙️ 真人感發音聲線</h3>
@@ -2955,6 +3106,89 @@ function bindGlobalEvents() {
         break;
       }
 
+      case 'drive-toggle-token': {
+        readDriveFormIntoConfig();
+        app.showDriveToken = !app.showDriveToken;
+        renderSyncModal();
+        break;
+      }
+
+      case 'drive-test': {
+        const cfg = readDriveFormIntoConfig();
+        app.driveSync
+          ?.testConnection(cfg)
+          .then((res) => {
+            showToast(`✅ 連線成功！目標資料夾：/${res.folderPath || '日文學習/KanaStep'}`);
+          })
+          .catch((err) => {
+            showToast(err?.message || '連線測試失敗', 3400);
+          });
+        break;
+      }
+
+      case 'drive-sync-now': {
+        const cfg = readDriveFormIntoConfig();
+        app.driveSync
+          ?.syncNow({ silent: false, customConfig: cfg })
+          .then((res) => {
+            if (res?.ok) {
+              showToast(`☁️ 已智慧合併同步至 /${res.folderPath}`);
+              renderSyncModalIfOpen();
+            }
+          })
+          .catch((err) => {
+            showToast(err?.message || '雲端同步失敗', 3400);
+          });
+        break;
+      }
+
+      case 'drive-copy-code': {
+        const cfg = readDriveFormIntoConfig();
+        try {
+          const code = exportDriveConfigCode(cfg);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(code)
+              .then(() => showToast('📋 已複製雲端設定碼（KANADRIVE1:...）！'))
+              .catch(() => {
+                const inp = document.getElementById('drive-config-code-input');
+                if (inp) {
+                  inp.value = code;
+                  inp.focus();
+                  inp.select();
+                }
+                showToast('📋 已產生雲端設定碼於下方欄位，可長按複製');
+              });
+          } else {
+            const inp = document.getElementById('drive-config-code-input');
+            if (inp) {
+              inp.value = code;
+              inp.focus();
+              inp.select();
+              document.execCommand('copy');
+            }
+            showToast('📋 已複製雲端設定碼（KANADRIVE1:...）！');
+          }
+        } catch (err) {
+          showToast(err?.message || '請先填寫網址與同步金鑰', 3000);
+        }
+        break;
+      }
+
+      case 'drive-import-code': {
+        const inputEl = document.getElementById('drive-config-code-input');
+        try {
+          const updated = importDriveConfigCode(inputEl?.value || '');
+          app.driveSync?.refreshInitialStatus();
+          renderSyncModal();
+          showToast('✨ 已匯入 Google Drive 雲端設定碼，正在自動同步…');
+          app.driveSync?.syncNow({ silent: true, customConfig: updated });
+        } catch (err) {
+          showToast(err?.message || '雲端設定碼匯入失敗', 3200);
+        }
+        break;
+      }
+
       case 'reset-progress': {
         if (!app.resetConfirmArmed) {
           app.resetConfirmArmed = true;
@@ -2981,7 +3215,21 @@ function bindGlobalEvents() {
     }
   });
 
+  document.addEventListener('input', (e) => {
+    if (e.target && (e.target.id === 'drive-script-url' || e.target.id === 'drive-token')) {
+      readDriveFormIntoConfig();
+      app.driveSync?.refreshInitialStatus();
+    }
+  });
+
   document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'drive-auto-sync') {
+      readDriveFormIntoConfig();
+      app.driveSync?.refreshInitialStatus();
+      showToast(e.target.checked ? '☁️ 已開啟自動背景同步' : '已暫停自動同步（仍可手動點「立即同步」）');
+      return;
+    }
+
     if (e.target && e.target.id === 'import-json-input') {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -3011,8 +3259,35 @@ function registerServiceWorker() {
   }
 }
 
+function initDriveSync() {
+  app.driveSync = new DriveSyncController({
+    getProgress: () => getSyncableProgress(app.state),
+    applyMerged: (merged) => {
+      app.state = applyMergedProgress(merged);
+      if (app.daysByNum.has(app.state.currentDay)) {
+        app.selectedDay = app.state.currentDay;
+      }
+      renderHeaderAndNav();
+      if (app.activeView === 'today') renderTodayView();
+      else if (app.activeView === 'chart') renderChartView();
+      else if (app.activeView === 'speak') renderSpeakView();
+      else if (app.activeView === 'write') renderWriteView();
+      else if (app.activeView === 'quiz' && !app.quizSession) renderQuizView();
+    },
+    onStatusChange: () => {
+      updateCloudStatusUI();
+    }
+  });
+  app.driveSync.attachLifecycleListeners();
+  onProgressChanged(() => {
+    app.driveSync?.scheduleAutoSync(2500);
+  });
+  updateCloudStatusUI();
+}
+
 // ---------- App Startup ----------
 async function init() {
+  initDriveSync();
   bindGlobalEvents();
   registerServiceWorker();
   renderInstallBanner();
@@ -3026,6 +3301,8 @@ async function init() {
       renderHeaderAndNav();
       renderTodayView();
     }
+    // Non-blocking background sync on startup if configured & online
+    app.driveSync?.startupSync();
   } catch (err) {
     const todayView = document.getElementById('view-today');
     if (todayView) {

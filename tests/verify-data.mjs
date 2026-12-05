@@ -7,6 +7,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  smartMergeProgress,
+  exportDriveConfigCode,
+  importDriveConfigCode,
+} from '../js/drive-sync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -579,22 +584,31 @@ if (!fs.existsSync(swPath)) {
       './data/curriculum-plan.json',
       './data/confusables.json',
       './data/pronunciation-drills.json',
+      './audio/audio-manifest.json',
       './js/app.js',
       './js/pronunciation.js',
+      './js/drive-sync.js',
       './css/styles.css',
       './icons/icon-maskable-192.png',
       './icons/icon-maskable-512.png',
     ];
     const notCached = mustCache.filter((p) => !uniqueUrls.includes(p));
-    if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、發音模組、CSS、JS 與 Android maskable 圖示');
+    if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、語音索引、發音與雲端同步模組、CSS、JS 與 Android maskable 圖示');
     else fail(`sw.js 預快取清單缺少檔案: ${notCached.join(', ')}`);
 
-    // 確認快取版本號已升級至 v3+
+    // 確認快取版本號已升級至 v4+
     const cacheMatch = swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-    if (cacheMatch && /v[3-9]/i.test(cacheMatch[1])) {
-      pass(`sw.js 快取版本已升級至 v3+ (${cacheMatch[1]})`);
+    if (cacheMatch && /v[4-9]/i.test(cacheMatch[1])) {
+      pass(`sw.js 快取版本已升級至 v4+ (${cacheMatch[1]})`);
     } else {
-      fail(`sw.js CACHE_NAME 尚未升級至 v3+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
+      fail(`sw.js CACHE_NAME 尚未升級至 v4+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
+    }
+
+    // 確認跨網域請求直接放行（不攔截 script.google.com）
+    if (/url\.origin\s*!==\s*self\.location\.origin\)\s*return/.test(swText)) {
+      pass('sw.js 嚴格放行跨網域請求（不攔截 Google Apps Script 同步端點）');
+    } else {
+      fail('sw.js 缺少跨網域放行保護 (url.origin !== self.location.origin)');
     }
   }
 }
@@ -621,9 +635,167 @@ if (!fs.existsSync(stylesPath)) {
   if (/@media\s*\(\s*min-width\s*:\s*768px\s*\)/i.test(css)) pass('styles.css 包含 iPad 響應式斷點 (min-width: 768px)');
   else warn('styles.css 未找到標準 min-width: 768px 斷點');
 
-  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid']) {
-    if (css.includes(selector)) pass(`styles.css 包含三裝置／發音／手寫筆規則 (${selector})`);
-    else fail(`styles.css 缺少三裝置／發音／手寫筆規則 (${selector})`);
+  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid', '.cloud-sync-card', '.top-cloud-dot']) {
+    if (css.includes(selector)) pass(`styles.css 包含三裝置／發音／手寫筆／雲端同步規則 (${selector})`);
+    else fail(`styles.css 缺少規則 (${selector})`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 8. 驗證 Google Drive 自動同步端點 (Code.gs) 與智慧合併單元測試
+// ---------------------------------------------------------------------------
+section('8. Google Drive 同步端點 (Code.gs) 與智慧合併單元測試');
+const gasPath = path.join(ROOT, 'google-apps-script/Code.gs');
+if (!fs.existsSync(gasPath)) {
+  fail('google-apps-script/Code.gs 不存在');
+} else {
+  const gasText = fs.readFileSync(gasPath, 'utf8');
+  for (const token of ['日文學習', 'KanaStep', 'progress.json', 'LockService', 'doPost', 'smartMergeProgress']) {
+    if (gasText.includes(token)) pass(`Code.gs 包含關鍵邏輯: ${token}`);
+    else fail(`Code.gs 缺少關鍵邏輯: ${token}`);
+  }
+}
+
+const driveSyncPath = path.join(ROOT, 'js/drive-sync.js');
+if (!fs.existsSync(driveSyncPath)) {
+  fail('js/drive-sync.js 不存在');
+} else {
+  pass('js/drive-sync.js 存在');
+
+  // Unit Test 8.1: Cross-device union of days, tasks, recognizedIds, writtenIds
+  const localSample = {
+    version: 1,
+    updatedAt: 2000,
+    currentDay: 1,
+    unlockedDay: 2,
+    settings: { speechRate: 'normal', showGuide: true },
+    streak: { count: 2, lastCheckInDate: '2026-12-02', historyDates: ['2026-12-01', '2026-12-02'] },
+    studyDates: ['2026-12-01', '2026-12-02'],
+    days: {
+      1: {
+        recognizedIds: ['h-a', 'h-i', 'h-u', 'h-e', 'h-o'],
+        writtenIds: ['h-a'],
+        tasks: { listen: true, write: false, quiz: false },
+        quizBestScore: 4,
+        quizTotal: 5,
+        completed: false,
+        completedAt: null,
+      },
+    },
+    mastery: { 'h-a': 3, 'h-i': 1 },
+    mistakes: {
+      'h-u': { wrongCount: 1, correctStreak: 0, lastWrongAt: '2026-12-02T01:00:00.000Z' },
+    },
+    mistakeMeta: {
+      // Device A already resolved h-o at t=5000 (after Device B's old mistake at t=1000)
+      'h-o': { updatedAt: 1000, resolvedAt: 5000 },
+      'h-u': { updatedAt: 2000, resolvedAt: 0 },
+    },
+  };
+
+  const remoteSample = {
+    version: 1,
+    updatedAt: 3000,
+    currentDay: 2,
+    unlockedDay: 2,
+    settings: { speechRate: 'slow', showGuide: false },
+    streak: { count: 2, lastCheckInDate: '2026-12-03', historyDates: ['2026-12-02', '2026-12-03'] },
+    studyDates: ['2026-12-02', '2026-12-03'],
+    days: {
+      1: {
+        recognizedIds: ['h-a'],
+        writtenIds: ['h-a', 'h-i', 'h-u', 'h-e', 'h-o'],
+        tasks: { listen: false, write: true, quiz: true },
+        quizBestScore: 5,
+        quizTotal: 5,
+        completed: false,
+        completedAt: null,
+      },
+      2: {
+        recognizedIds: ['h-ka', 'h-ki'],
+        writtenIds: [],
+        tasks: { listen: false, write: false, quiz: false },
+        quizBestScore: 0,
+        quizTotal: 0,
+        completed: false,
+        completedAt: null,
+      },
+    },
+    mastery: { 'h-a': 1, 'h-i': 3, 'h-ka': 2 },
+    mistakes: {
+      // Stale mistake from Device B (t=1000) should NOT resurrect because Device A resolved at t=5000
+      'h-o': { wrongCount: 2, correctStreak: 0, lastWrongAt: '2026-12-01T00:00:00.000Z' },
+      // Brand new mistake from Device B (t=6000) MUST be preserved
+      'h-ka': { wrongCount: 1, correctStreak: 0, lastWrongAt: '2026-12-03T01:00:00.000Z' },
+    },
+    mistakeMeta: {
+      'h-o': { updatedAt: 1000, resolvedAt: 0 },
+      'h-ka': { updatedAt: 6000, resolvedAt: 0 },
+    },
+  };
+
+  const merged = smartMergeProgress(localSample, remoteSample);
+
+  const d1 = merged.days[1];
+  if (
+    d1 &&
+    d1.tasks.listen === true &&
+    d1.tasks.write === true &&
+    d1.tasks.quiz === true &&
+    d1.completed === true &&
+    d1.recognizedIds.length === 5 &&
+    d1.writtenIds.length === 5 &&
+    d1.quizBestScore === 5 &&
+    merged.days[2]?.recognizedIds?.length === 2
+  ) {
+    pass('smartMergeProgress：跨裝置每日任務 OR 與假名清單聯集合併正確，且自動標記 Day 1 完成');
+  } else {
+    fail(`smartMergeProgress 每日合併異常: ${JSON.stringify(merged.days)}`);
+  }
+
+  if (merged.mastery['h-a'] === 3 && merged.mastery['h-i'] === 3 && merged.mastery['h-ka'] === 2) {
+    pass('smartMergeProgress：mastery 掌握度皆取較高值');
+  } else {
+    fail(`smartMergeProgress mastery 異常: ${JSON.stringify(merged.mastery)}`);
+  }
+
+  if (!merged.mistakes['h-o'] && Boolean(merged.mistakes['h-u']) && Boolean(merged.mistakes['h-ka'])) {
+    pass('smartMergeProgress：已解決錯題 (h-o) 不復活，新錯題 (h-u, h-ka) 正確保留');
+  } else {
+    fail(`smartMergeProgress mistakes 衝突處理異常: ${JSON.stringify(merged.mistakes)}`);
+  }
+
+  if (
+    JSON.stringify(merged.studyDates) === JSON.stringify(['2026-12-01', '2026-12-02', '2026-12-03']) &&
+    merged.streak.count === 3 &&
+    merged.streak.lastCheckInDate === '2026-12-03'
+  ) {
+    pass('smartMergeProgress：studyDates 聯集與 streak 連續天數重算正確 (3 天)');
+  } else {
+    fail(`smartMergeProgress studyDates/streak 異常: ${JSON.stringify({ dates: merged.studyDates, streak: merged.streak })}`);
+  }
+
+  // Unit Test 8.2: KANADRIVE1 config code export/import round-trip
+  try {
+    const sampleCfg = {
+      scriptUrl: 'https://script.google.com/macros/s/test-deploy-id/exec',
+      token: 'kana-secret-2026',
+      autoSync: true,
+    };
+    const code = exportDriveConfigCode(sampleCfg);
+    const restoredCfg = importDriveConfigCode(code);
+    if (
+      code.startsWith('KANADRIVE1:') &&
+      restoredCfg.scriptUrl === sampleCfg.scriptUrl &&
+      restoredCfg.token === sampleCfg.token &&
+      restoredCfg.autoSync === true
+    ) {
+      pass('KANADRIVE1 雲端設定碼匯出／匯入往返完全一致');
+    } else {
+      fail(`KANADRIVE1 設定碼往返異常: ${JSON.stringify(restoredCfg)}`);
+    }
+  } catch (err) {
+    fail(`KANADRIVE1 設定碼測試拋錯: ${err.message}`);
   }
 }
 
