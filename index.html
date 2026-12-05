@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-device="iphone">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FAF8F5">
-  <meta name="description" content="KanaStep 五十音日常 — 專為零基礎設計的 21 天防挫折日語五十音學習、手寫描紅與每日微作業 PWA">
+  <meta name="description" content="KanaStep 五十音日常 — 專為 iPhone、iPad 與 Galaxy S24 Ultra 打造的 21 天防挫折日語五十音學習、真人感發音跟讀、手寫描紅與每日微作業 PWA">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -29,6 +29,10 @@
       </div>
 
       <div class="top-bar-actions">
+        <button type="button" id="device-badge-btn" class="device-badge" aria-label="目前裝置顯示模式，點擊切換" title="點擊切換裝置顯示模式">
+          <span id="device-badge-label">iPhone</span>
+        </button>
+
         <button type="button" id="speed-toggle-btn" class="speed-toggle" aria-label="切換語速">
           <span aria-hidden="true">🔊</span>
           <span id="speed-toggle-label">正常</span>
@@ -50,6 +54,17 @@
     </header>
 
     <main class="main-content" id="main-content">
+      <div id="install-banner" class="install-banner" hidden role="region" aria-label="安裝應用程式">
+        <div class="install-banner-text">
+          <strong>📲 安裝 KanaStep 到主畫面</strong>
+          <small>離線練習五十音，並支援桌面快捷方式直達發音、手寫與測驗</small>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary btn-sm install-btn" data-action="trigger-install">安裝 App</button>
+          <button type="button" class="icon-btn" data-action="dismiss-install-banner" aria-label="暫時關閉安裝提示">✕</button>
+        </div>
+      </div>
+
       <section id="view-today" class="view-section active" aria-label="今日作業">
         <div class="card">
           <p>正在載入今日五十音作業…</p>
@@ -57,6 +72,8 @@
       </section>
 
       <section id="view-chart" class="view-section" aria-label="五十音表" hidden></section>
+
+      <section id="view-speak" class="view-section" aria-label="發音特訓" hidden></section>
 
       <section id="view-write" class="view-section" aria-label="手寫練習" hidden></section>
 
@@ -83,6 +100,16 @@
           <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
         </svg>
         <span>五十音</span>
+      </button>
+
+      <button type="button" class="nav-item" data-view="speak">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="22"></line>
+          <line x1="8" y1="22" x2="16" y2="22"></line>
+        </svg>
+        <span>發音</span>
       </button>
 
       <button type="button" class="nav-item" data-view="write">

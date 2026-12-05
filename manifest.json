@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "KanaStep 五十音日常",
   "short_name": "KanaStep",
-  "description": "專為零基礎設計的 21 天防挫折日語五十音學習、手寫描紅與每日微作業 PWA",
+  "description": "專為 iPhone、iPad 與 Galaxy S24 Ultra 打造的 21 天防挫折日語五十音學習、真人感發音跟讀、手寫描紅與每日微作業 PWA",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -15,19 +16,85 @@
       "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "今日作業",
+      "short_name": "今日作業",
+      "description": "立即開始今天的 3 步驟五十音微作業",
+      "url": "./#today",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "發音特訓",
+      "short_name": "發音",
+      "description": "真人感語音跟讀、錄音比對與易混發音盲聽辨析",
+      "url": "./#speak",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "手寫練習",
+      "short_name": "手寫",
+      "description": "使用手指、S Pen 或 Apple Pencil 描紅練習假名",
+      "url": "./#write",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "互動測驗",
+      "short_name": "測驗",
+      "description": "聽音辨字、易混淆特訓與錯題溫柔複習",
+      "url": "./#quiz",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

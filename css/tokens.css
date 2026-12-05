@@ -37,10 +37,40 @@
   --color-amber-soft: #FEF6E8;
   --color-amber-border: #F2D29B;
 
-  /* 輔助靛青淡色：平片假名配對、音讀標籤 */
+  /* 輔助靛青淡色：平片假名配對、音讀標籤、手寫筆防誤觸 */
   --color-indigo: #5A6B8C;
   --color-indigo-soft: #EFF2F7;
   --color-indigo-border: #D4DCEB;
+
+  /* 手寫筆專屬識別色（S Pen / Apple Pencil） */
+  --stylus-accent: #4E6E8E;
+  --stylus-accent-dark: #3B5671;
+  --stylus-soft: #EDF3F8;
+  --stylus-border: #C4D4E4;
+  --stylus-glow: rgba(78, 110, 142, 0.24);
+
+  /* 嘴型與發音秘訣專用淡青和色（區別於琥珀口訣與米灰筆順） */
+  --pron-bg: #EEF6F5;
+  --pron-border: #C2DFDB;
+  --pron-accent: #3A827B;
+  --pron-accent-dark: #275D58;
+  --pron-chip-bg: #FFFFFF;
+
+  /* 錄音自測柔和紅珊瑚脈衝色 */
+  --record-rose: #D65252;
+  --record-rose-hover: #C24444;
+  --record-rose-soft: #FDEEEE;
+  --record-rose-border: #F2BCBC;
+  --record-rose-glow: rgba(214, 82, 82, 0.32);
+
+  /* PWA 安裝提示背景 */
+  --install-bg: linear-gradient(135deg, #FFF5F0 0%, #FFFFFF 58%, #EFF7F3 100%);
+
+  /* 三裝置微調常數 */
+  --s24-punchhole-buffer: 10px;
+  --s24-radius-card: 24px;
+  --landscape-topbar-height: 46px;
+  --landscape-rail-width: 74px;
 
   /* --- Text Hierarchy (墨灰高對比) --- */
   --text-ink: #2B2D42;
@@ -127,4 +157,28 @@
   --duration-fast: 150ms;
   --duration-normal: 240ms;
   --duration-slow: 420ms;
+}
+
+/* --- Device-Specific Token Overrides (三裝置專屬視覺微調) --- */
+html[data-device="iphone"] {
+  --touch-min: 44px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+}
+
+html[data-device="ipad"] {
+  --content-max-width: 1080px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+}
+
+/* Samsung Galaxy S24 Ultra (6.8" 19.5:9 AMOLED / One UI 俐落邊框與圓角) */
+html[data-device="s24ultra"] {
+  --bg-washi: #FAF7F2;
+  --border-subtle: #E3DBD0;
+  --border-default: #D2C8BA;
+  --radius-md: 18px;
+  --radius-lg: var(--s24-radius-card);
+  --radius-xl: 28px;
+  --shadow-card: 0 3px 14px rgba(43, 45, 66, 0.07), 0 1px 2px rgba(43, 45, 66, 0.05);
 }

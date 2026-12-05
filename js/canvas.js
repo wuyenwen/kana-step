@@ -1,13 +1,24 @@
-// High-DPI touch & Apple Pencil handwriting canvas controller
+// High-DPI touch, Apple Pencil (iPad) & S Pen (Galaxy S24 Ultra) handwriting canvas controller
+
+const NIB_WIDTH_MAP = {
+  fine: 4.8,
+  medium: 8.0,
+  bold: 12.2
+};
 
 export class WritingCanvas {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.onChange = options.onChange || (() => {});
+    this.onFirstPenDetect = options.onFirstPenDetect || null;
+    this.onPalmRejected = options.onPalmRejected || null;
     this.inkColor = options.inkColor || '#2B2D42';
-    this.baseWidth = options.baseWidth || 8;
+    this.stylusOnly = Boolean(options.stylusOnly);
+    this.nibSize = NIB_WIDTH_MAP[options.nibSize] ? options.nibSize : 'medium';
+    this.baseWidth = NIB_WIDTH_MAP[this.nibSize];
 
+    this.hasDetectedPen = false;
     this.strokes = [];
     this.currentStroke = null;
     this.activePointerId = null;
@@ -25,6 +36,16 @@ export class WritingCanvas {
     this.resize();
   }
 
+  setStylusOnly(enabled) {
+    this.stylusOnly = Boolean(enabled);
+  }
+
+  setNibSize(size) {
+    if (!NIB_WIDTH_MAP[size]) return;
+    this.nibSize = size;
+    this.baseWidth = NIB_WIDTH_MAP[size];
+  }
+
   _bindEvents() {
     const c = this.canvas;
     // Enforce touch-action none even at element style level as extra guard
@@ -35,7 +56,7 @@ export class WritingCanvas {
     c.addEventListener('pointerup', this._onPointerUp);
     c.addEventListener('pointercancel', this._onPointerUp);
 
-    // Extra iOS Safari guard against accidental rubber-band scroll during drawing
+    // Extra iOS Safari & Android Chrome guard against accidental scroll during drawing
     c.addEventListener('touchstart', this._onTouchPrevent, { passive: false });
     c.addEventListener('touchmove', this._onTouchPrevent, { passive: false });
 
@@ -71,6 +92,7 @@ export class WritingCanvas {
     const rect = this.canvas.getBoundingClientRect();
     const width = Math.max(120, Math.round(rect.width));
     const height = Math.max(120, Math.round(rect.height));
+    // Cap DPR at 3 so high-DPI screens like Galaxy S24 Ultra (3.5x-4x) stay crisp & fluid
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
 
     if (width === this.cssWidth && height === this.cssHeight && dpr === this.dpr && this.canvas.width === Math.round(width * dpr)) {
@@ -87,33 +109,58 @@ export class WritingCanvas {
     this.redraw();
   }
 
+  _isPointerAllowed(e) {
+    const type = e.pointerType || 'mouse';
+    if (this.stylusOnly) {
+      // Allow S Pen / Apple Pencil ('pen') and desktop 'mouse'; ignore palm/finger 'touch'
+      return type === 'pen' || type === 'mouse';
+    }
+    return true;
+  }
+
   _getPoint(e) {
     const rect = this.canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / Math.max(1, rect.width);
     const y = (e.clientY - rect.top) / Math.max(1, rect.height);
     const isPen = e.pointerType === 'pen';
     const rawPressure = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
-    // Normalized coords (0..1) so resizing never distorts strokes
     return {
       nx: Math.max(0, Math.min(1, x)),
       ny: Math.max(0, Math.min(1, y)),
-      pressure: isPen ? Math.max(0.2, Math.min(1, rawPressure)) : 0.5,
+      pressure: isPen ? Math.max(0.18, Math.min(1, rawPressure)) : 0.5,
       isPen
     };
   }
 
-  _getLineWidth(point) {
-    const scale = Math.max(0.75, Math.min(1.4, this.cssWidth / 320));
-    const base = this.baseWidth * scale;
+  _getLineWidth(point, strokeBaseWidth) {
+    const scale = Math.max(0.78, Math.min(1.38, this.cssWidth / 320));
+    const base = (strokeBaseWidth || this.baseWidth) * scale;
     if (point.isPen) {
-      return base * (0.65 + point.pressure * 0.85);
+      // Smooth S Pen / Apple Pencil pressure curve
+      return base * (0.6 + point.pressure * 0.9);
     }
     return base;
   }
 
   _handlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    if (!this._isPointerAllowed(e)) {
+      if (e.cancelable) e.preventDefault();
+      if (typeof this.onPalmRejected === 'function') {
+        this.onPalmRejected();
+      }
+      return;
+    }
+
     if (e.cancelable) e.preventDefault();
+
+    if (e.pointerType === 'pen' && !this.hasDetectedPen) {
+      this.hasDetectedPen = true;
+      if (typeof this.onFirstPenDetect === 'function') {
+        this.onFirstPenDetect();
+      }
+    }
 
     this.activePointerId = e.pointerId;
     try {
@@ -123,16 +170,19 @@ export class WritingCanvas {
     }
 
     const pt = this._getPoint(e);
-    this.currentStroke = { points: [pt] };
+    this.currentStroke = {
+      baseWidth: this.baseWidth,
+      points: [pt]
+    };
     this.strokes.push(this.currentStroke);
 
-    // Draw initial dot immediately for crisp responsiveness
-    this._drawDot(pt);
+    this._drawDot(pt, this.currentStroke.baseWidth);
     this.onChange(this.strokes.length);
   }
 
   _handlePointerMove(e) {
     if (this.activePointerId !== e.pointerId || !this.currentStroke) return;
+    if (!this._isPointerAllowed(e)) return;
     if (e.cancelable) e.preventDefault();
 
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
@@ -144,7 +194,7 @@ export class WritingCanvas {
       const last = pts[pts.length - 1];
       const dx = (pt.nx - last.nx) * this.cssWidth;
       const dy = (pt.ny - last.ny) * this.cssHeight;
-      if (dx * dx + dy * dy < 1.5) continue;
+      if (dx * dx + dy * dy < 1.2) continue;
       pts.push(pt);
     }
 
@@ -165,11 +215,11 @@ export class WritingCanvas {
     this.onChange(this.strokes.length);
   }
 
-  _drawDot(pt) {
+  _drawDot(pt, strokeBaseWidth) {
     const ctx = this.ctx;
     const x = pt.nx * this.cssWidth;
     const y = pt.ny * this.cssHeight;
-    const r = this._getLineWidth(pt) / 2;
+    const r = this._getLineWidth(pt, strokeBaseWidth) / 2;
     ctx.save();
     ctx.fillStyle = this.inkColor;
     ctx.beginPath();
@@ -180,9 +230,10 @@ export class WritingCanvas {
 
   _drawStroke(stroke) {
     const pts = stroke.points;
+    const strokeBaseWidth = stroke.baseWidth || this.baseWidth;
     if (!pts || pts.length === 0) return;
     if (pts.length === 1) {
-      this._drawDot(pts[0]);
+      this._drawDot(pts[0], strokeBaseWidth);
       return;
     }
 
@@ -195,7 +246,6 @@ export class WritingCanvas {
     const toX = (p) => p.nx * this.cssWidth;
     const toY = (p) => p.ny * this.cssHeight;
 
-    // Smooth quadratic curve segments with gentle Apple Pencil pressure interpolation
     for (let i = 1; i < pts.length; i += 1) {
       const prev = pts[i - 1];
       const curr = pts[i];
@@ -209,7 +259,7 @@ export class WritingCanvas {
       const p1y = next ? (toY(prev) + toY(curr)) / 2 : toY(curr);
 
       ctx.beginPath();
-      ctx.lineWidth = (this._getLineWidth(prev) + this._getLineWidth(curr)) / 2;
+      ctx.lineWidth = (this._getLineWidth(prev, strokeBaseWidth) + this._getLineWidth(curr, strokeBaseWidth)) / 2;
       ctx.moveTo(p0x, p0y);
       ctx.quadraticCurveTo(cx, cy, p1x, p1y);
       ctx.stroke();

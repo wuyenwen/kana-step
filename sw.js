@@ -1,4 +1,5 @@
-const CACHE_NAME = 'kanastep-v1.0.0';
+const CACHE_NAME = 'kanastep-v3.0.0';
+const AUDIO_CACHE_NAME = 'kanastep-audio-v1';
 
 const PRECACHE_ASSETS = [
   './',
@@ -11,12 +12,17 @@ const PRECACHE_ASSETS = [
   './js/audio.js',
   './js/canvas.js',
   './js/quiz.js',
+  './js/pronunciation.js',
   './data/kana-data.json',
   './data/curriculum-plan.json',
   './data/confusables.json',
+  './data/pronunciation-drills.json',
+  './audio/audio-manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png'
 ];
 
@@ -28,11 +34,12 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keepCaches = new Set([CACHE_NAME, AUDIO_CACHE_NAME]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => !keepCaches.has(key))
           .map((key) => caches.delete(key))
       )
     )
@@ -46,6 +53,24 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Dynamic Cache-First for ./audio/**/*.mp3 so played pronunciation clips stay cached offline
+  if (url.pathname.includes('/audio/') && url.pathname.endsWith('.mp3')) {
+    event.respondWith(
+      caches.open(AUDIO_CACHE_NAME).then((audioCache) =>
+        audioCache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((response) => {
+            if (response && response.ok && response.status === 200) {
+              audioCache.put(request, response.clone());
+            }
+            return response;
+          });
+        })
+      )
+    );
+    return;
+  }
 
   // Navigation requests: network-first with cache fallback for offline PWA launch
   if (request.mode === 'navigate') {
@@ -63,7 +88,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets & JSON data: stale-while-revalidate for fast offline-first UX
+  // Core static assets & JSON data: stale-while-revalidate for fast offline-first UX
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

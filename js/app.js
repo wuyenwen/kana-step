@@ -2,6 +2,10 @@ import {
   loadState,
   saveState,
   resetState,
+  loadDevicePrefs,
+  saveDevicePrefs,
+  resolveActiveDevice,
+  resolveEffectiveNibSize,
   getDayProgress,
   getEffectiveStreak,
   markKanaRecognized,
@@ -22,31 +26,92 @@ import {
 import { audioEngine } from './audio.js';
 import { WritingCanvas } from './canvas.js';
 import { generateQuizSession } from './quiz.js';
+import { VoiceRecorder, buildBlindDrillQuestion } from './pronunciation.js';
+
+const VALID_VIEWS = ['today', 'chart', 'speak', 'write', 'quiz'];
+
+const DEVICE_LABELS = {
+  iphone: 'iPhone',
+  ipad: 'iPad',
+  s24ultra: 'S24 Ultra'
+};
 
 // ---------- Global App Context ----------
 const app = {
   state: loadState(),
+  devicePrefs: loadDevicePrefs(),
+  activeDevice: 'iphone',
+
   kanaList: [],
   kanaById: new Map(),
   days: [],
   daysByNum: new Map(),
   confusables: [],
   confusablesByKanaId: new Map(),
+  drills: [],
+  drillsById: new Map(),
 
   activeView: 'today',
   selectedDay: 1,
   chartTab: 'hiragana',
+
+  // Pronunciation Studio & Drills state
+  speakSubTab: 'studio', // 'studio' | 'drills'
+  speakPoolMode: 'today', // 'today' | 'hiragana' | 'katakana' | 'dakuten' | 'yoon'
+  speakKanaId: null,
+  recorder: new VoiceRecorder(),
+  recordStatusText: '',
+  isLoopingSpeak: false,
+  isComparingSpeak: false,
+  blindDrill: null,
+
+  // Writing state
   writeKanaId: null,
   writePoolMode: 'today', // 'today' | 'hiragana' | 'katakana'
   writingCanvas: null,
+  lastPalmNoticeAt: 0,
 
+  // Quiz state
   quizSession: null,
   quizFeedback: null,
 
+  // Modals & PWA install state
   activeFlashcardId: null,
   resetConfirmArmed: false,
+  deferredInstallPrompt: null,
+  installBannerDismissed: false,
+  isStandalone:
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true),
   toastTimer: null
 };
+
+// Apply device mode & voice preference immediately before first render
+function applyDeviceMode() {
+  app.activeDevice = resolveActiveDevice(app.devicePrefs);
+  document.documentElement.dataset.device = app.activeDevice;
+  audioEngine.setVoiceMode(app.devicePrefs.voiceMode || 'female');
+
+  const badgeLabel = document.getElementById('device-badge-label');
+  const badgeBtn = document.getElementById('device-badge-btn');
+  const label = DEVICE_LABELS[app.activeDevice] || 'iPhone';
+  if (badgeLabel) {
+    badgeLabel.textContent = label;
+  }
+  if (badgeBtn) {
+    const modeNote = app.devicePrefs.deviceMode === 'auto' ? '自動偵測' : '手動指定';
+    badgeBtn.title = `目前顯示模式：${label}（${modeNote}），點擊切換`;
+    badgeBtn.setAttribute('aria-label', `目前裝置模式 ${label}，點擊切換`);
+  }
+
+  if (app.writingCanvas && !app.devicePrefs.nibSize) {
+    const effectiveNib = resolveEffectiveNibSize(app.devicePrefs, app.activeDevice);
+    app.writingCanvas.setNibSize(effectiveNib);
+    updateStylusToolbarUI();
+  }
+}
+
+applyDeviceMode();
 
 // ---------- Helpers ----------
 function escapeHtml(str) {
@@ -72,6 +137,8 @@ function showToast(message, duration = 2600) {
 
 function speakWithVisual(text, triggerEl, rateMode) {
   if (!text) return;
+  app.isLoopingSpeak = false;
+  app.isComparingSpeak = false;
   audioEngine.speak(text, {
     rateMode,
     onStart: () => {
@@ -109,12 +176,135 @@ function getDefaultWriteKanaId(dayNum) {
   return nextUnwritten || targets[0] || app.kanaList[0]?.id || null;
 }
 
+function getDefaultSpeakKanaId(dayNum) {
+  const day = app.daysByNum.get(dayNum);
+  const progress = getDayProgress(app.state, dayNum);
+  const targets = day?.targetKanaIds || [];
+  const nextUnseen = targets.find((id) => !progress.recognizedIds.includes(id));
+  return nextUnseen || targets[0] || app.kanaList[0]?.id || null;
+}
+
+function getViewFromHash() {
+  const raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+  return VALID_VIEWS.includes(raw) ? raw : null;
+}
+
+function renderVoiceSwitcherHtml(sampleText = 'あ', compact = false) {
+  const hasMale = audioEngine.hasMaleSupport();
+  const meta = audioEngine.getVoiceMeta();
+  let currentVoice = app.devicePrefs.voiceMode || 'female';
+  if (currentVoice === 'male' && !hasMale) {
+    currentVoice = 'female';
+  }
+
+  const femaleLabel = meta.female?.label || '女聲';
+  const maleLabel = meta.male?.label || '男聲';
+  const femaleShort = femaleLabel.replace(/（.*?）/g, '').trim() || '真人女聲';
+  const maleShort = maleLabel.replace(/（.*?）/g, '').trim() || '真人男聲';
+
+  const sourceInfo = audioEngine.getAudioSourceInfo(sampleText, currentVoice);
+  const pills = [
+    {
+      id: 'female',
+      label: compact ? `👩 ${femaleShort}（真人）` : `👩 ${femaleLabel}・真人感`
+    }
+  ];
+
+  if (hasMale) {
+    pills.push({
+      id: 'male',
+      label: compact ? `👨 ${maleShort}（真人）` : `👨 ${maleLabel}・真人感`
+    });
+  }
+
+  pills.push({
+    id: 'system',
+    label: compact || hasMale ? '🔊 系統語音' : '🔊 系統語音（可選男／女聲）'
+  });
+
+  return `
+    <div class="row-between" style="gap: 8px;">
+      <div class="voice-switcher" role="radiogroup" aria-label="發音聲線切換">
+        ${pills
+          .map(
+            (p) => `
+            <button type="button" class="voice-pill ${currentVoice === p.id ? 'active' : ''}" data-action="set-voice-mode" data-voice="${p.id}" aria-pressed="${currentVoice === p.id}">
+              ${escapeHtml(p.label)}
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+      <span class="audio-source-tag ${sourceInfo.isHuman ? '' : 'system'}" title="目前使用的語音來源">
+        ${sourceInfo.isHuman ? '✨ ' : ''}${escapeHtml(sourceInfo.label)}
+      </span>
+    </div>
+  `;
+}
+
+function renderPronunciationBoxHtml(kana) {
+  if (!kana || (!kana.mouthShape && !kana.pronunciationTip)) return '';
+  return `
+    <div class="pronunciation-box">
+      <div class="row-between" style="gap: 8px; margin-bottom: 6px;">
+        <strong>🗣️ 發音與嘴型秘訣</strong>
+        ${kana.mouthShape ? `<span class="mouth-chip">👄 ${escapeHtml(kana.mouthShape)}</span>` : ''}
+      </div>
+      ${kana.pronunciationTip ? `<p class="pronunciation-tip" style="margin: 0;">${escapeHtml(kana.pronunciationTip)}</p>` : ''}
+    </div>
+  `;
+}
+
+function renderInstallBanner() {
+  const banner = document.getElementById('install-banner');
+  if (!banner) return;
+  const shouldShow = Boolean(app.deferredInstallPrompt && !app.installBannerDismissed && !app.isStandalone);
+  banner.hidden = !shouldShow;
+}
+
+async function triggerPwaInstall() {
+  if (!app.deferredInstallPrompt) {
+    openSyncModal();
+    showToast('請參考設定視窗內的「加入主畫面」步驟安裝');
+    return;
+  }
+  const promptEvent = app.deferredInstallPrompt;
+  app.deferredInstallPrompt = null;
+  renderInstallBanner();
+  try {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === 'accepted') {
+      showToast('🎉 正在安裝 KanaStep 到主畫面！');
+    }
+  } catch {
+    // User dismissed
+  }
+  renderSyncModalIfOpen();
+}
+
+function renderSyncModalIfOpen() {
+  const modal = document.getElementById('sync-modal');
+  if (modal && !modal.hidden) {
+    renderSyncModal();
+  }
+}
+
+function renderFlashcardModalIfOpen() {
+  const modal = document.getElementById('flashcard-modal');
+  if (modal && !modal.hidden) {
+    renderFlashcardModal();
+  }
+}
+
 // ---------- Data Bootstrap ----------
 async function loadAllData() {
-  const [kanaRes, planRes, confRes] = await Promise.all([
+  const [kanaRes, planRes, confRes, drillsRes] = await Promise.all([
     fetch('./data/kana-data.json'),
     fetch('./data/curriculum-plan.json'),
-    fetch('./data/confusables.json')
+    fetch('./data/confusables.json'),
+    fetch('./data/pronunciation-drills.json').catch(() => null),
+    audioEngine.loadManifest('./audio/audio-manifest.json')
   ]);
 
   if (!kanaRes.ok || !planRes.ok || !confRes.ok) {
@@ -126,6 +316,15 @@ async function loadAllData() {
     planRes.json(),
     confRes.json()
   ]);
+
+  let drillsJson = null;
+  if (drillsRes && drillsRes.ok) {
+    try {
+      drillsJson = await drillsRes.json();
+    } catch {
+      drillsJson = null;
+    }
+  }
 
   app.kanaList = Array.isArray(kanaJson.kana) ? kanaJson.kana : [];
   app.kanaById = new Map(app.kanaList.map((k) => [k.id, k]));
@@ -144,12 +343,18 @@ async function loadAllData() {
     }
   }
 
+  app.drills = Array.isArray(drillsJson?.drills) ? drillsJson.drills : [];
+  app.drillsById = new Map(app.drills.map((d) => [d.id, d]));
+
   app.selectedDay = app.daysByNum.has(app.state.currentDay) ? app.state.currentDay : 1;
   app.writeKanaId = getDefaultWriteKanaId(app.selectedDay);
+  app.speakKanaId = getDefaultSpeakKanaId(app.selectedDay);
 }
 
 // ---------- Top Bar & Navigation ----------
 function renderHeaderAndNav() {
+  applyDeviceMode();
+
   const streakEl = document.getElementById('streak-count');
   if (streakEl) {
     streakEl.textContent = String(getEffectiveStreak(app.state));
@@ -186,17 +391,25 @@ function renderHeaderAndNav() {
 }
 
 function switchView(viewName, options = {}) {
-  const validViews = ['today', 'chart', 'write', 'quiz'];
-  if (!validViews.includes(viewName)) return;
+  if (!VALID_VIEWS.includes(viewName)) return;
 
   if (app.activeView === 'write' && viewName !== 'write' && app.writingCanvas) {
     app.writingCanvas.destroy();
     app.writingCanvas = null;
   }
 
+  if (app.activeView === 'speak' && viewName !== 'speak') {
+    audioEngine.stopAll();
+    app.isLoopingSpeak = false;
+    app.isComparingSpeak = false;
+    if (app.recorder.isRecording()) {
+      app.recorder.stop();
+    }
+  }
+
   app.activeView = viewName;
 
-  for (const name of validViews) {
+  for (const name of VALID_VIEWS) {
     const sec = document.getElementById(`view-${name}`);
     if (!sec) continue;
     const isCurrent = name === viewName;
@@ -210,6 +423,25 @@ function switchView(viewName, options = {}) {
     renderTodayView();
   } else if (viewName === 'chart') {
     renderChartView();
+  } else if (viewName === 'speak') {
+    if (options.subTab) {
+      app.speakSubTab = options.subTab;
+    }
+    if (options.kanaId && app.kanaById.has(options.kanaId)) {
+      app.speakKanaId = options.kanaId;
+      app.recorder.clearRecording();
+      app.recordStatusText = '';
+      const day = getSelectedDayData();
+      if (day && day.targetKanaIds.includes(options.kanaId)) {
+        app.speakPoolMode = 'today';
+      } else {
+        const k = app.kanaById.get(options.kanaId);
+        app.speakPoolMode = k?.group || 'hiragana';
+      }
+    } else if (!app.speakKanaId) {
+      app.speakKanaId = getDefaultSpeakKanaId(app.selectedDay);
+    }
+    renderSpeakView();
   } else if (viewName === 'write') {
     if (options.kanaId && app.kanaById.has(options.kanaId)) {
       app.writeKanaId = options.kanaId;
@@ -298,7 +530,7 @@ function renderTodayView() {
       const written = progress.writtenIds.includes(k.id);
       const statusMark = [seen ? '✓' : '', written ? '✍' : ''].filter(Boolean).join('');
       return `
-        <button type="button" class="kana-pill ${seen ? 'seen' : ''}" data-action="today-kana-tap" data-kana-id="${escapeHtml(k.id)}" aria-label="${escapeHtml(k.char)} 讀音 ${escapeHtml(k.romaji)}，點擊聽發音與記憶口訣">
+        <button type="button" class="kana-pill ${seen ? 'seen' : ''}" data-action="today-kana-tap" data-kana-id="${escapeHtml(k.id)}" aria-label="${escapeHtml(k.char)} 讀音 ${escapeHtml(k.romaji)}，點擊聽真人發音與發音秘訣">
           <strong class="kana-char">${escapeHtml(k.char)}</strong>
           <small class="kana-romaji">${escapeHtml(k.romaji)}${statusMark ? ` ${statusMark}` : ''}</small>
         </button>
@@ -324,6 +556,19 @@ function renderTodayView() {
     Array.isArray(day.reviewDays) && day.reviewDays.length > 0
       ? `含 Day ${day.reviewDays.join('、')} 間隔複習`
       : '零基礎第一步，輕鬆建立手感';
+
+  const firstTarget = targets[0] || null;
+  const firstPronBox = firstTarget?.pronunciationTip
+    ? `
+      <div class="pronunciation-box" style="margin-top: 8px;">
+        <div class="row-between" style="gap: 6px; margin-bottom: 4px;">
+          <strong>🗣️ 今日發音焦點：${escapeHtml(firstTarget.char)}（${escapeHtml(firstTarget.romaji)}）</strong>
+          ${firstTarget.mouthShape ? `<span class="mouth-chip">👄 ${escapeHtml(firstTarget.mouthShape)}</span>` : ''}
+        </div>
+        <p class="pronunciation-tip" style="margin: 0;">${escapeHtml(firstTarget.pronunciationTip)}</p>
+      </div>
+    `
+    : '';
 
   container.innerHTML = `
     <div class="day-selector-strip" id="day-selector-strip" role="tablist" aria-label="21 天課程進度">
@@ -354,17 +599,22 @@ function renderTodayView() {
       <div class="row-between">
         <div>
           <h2 style="margin-bottom: 4px;">今日目標假名</h2>
-          <p class="muted-text" style="margin-bottom: 0;">點一下假名聽日語發音、看圖像記憶口訣與筆順</p>
+          <p class="muted-text" style="margin-bottom: 0;">點一下聽真人日語發音、看嘴型秘訣與圖像口訣</p>
         </div>
-        ${
-          !progress.tasks.listen
-            ? `<button type="button" class="btn btn-ghost btn-sm" data-action="mark-listen-all">我都認識了 ✓</button>`
-            : `<span class="badge badge-success">🎧 已完成認讀</span>`
-        }
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="go-speak-today">🎙️ 跟讀練習</button>
+          ${
+            !progress.tasks.listen
+              ? `<button type="button" class="btn btn-ghost btn-sm" data-action="mark-listen-all">我都認識了 ✓</button>`
+              : `<span class="badge badge-success">🎧 已完成認讀</span>`
+          }
+        </div>
       </div>
+      ${renderVoiceSwitcherHtml(firstTarget?.char || 'あ', true)}
       <div class="kana-preview-row">
         ${kanaPillsHtml}
       </div>
+      ${firstPronBox}
     </section>
 
     <section class="card stack-sm">
@@ -381,8 +631,8 @@ function renderTodayView() {
           <div style="display:flex;align-items:center;gap:12px;min-width:0;">
             <span style="font-size:1.5rem;flex-shrink:0;" aria-hidden="true">${progress.tasks.listen ? '✅' : '🎧'}</span>
             <div style="min-width:0;">
-              <strong>1. 聽讀認字</strong>
-              <div class="muted-text">聽過今日目標假名並看口訣（已看 ${recognizedCount} / ${targets.length}）</div>
+              <strong>1. 聽讀與發音跟讀</strong>
+              <div class="muted-text">聽完今日假名真人發音與嘴型秘訣（已看 ${recognizedCount} / ${targets.length}）</div>
             </div>
           </div>
           <span class="badge ${progress.tasks.listen ? 'badge-success' : 'badge-primary'}">${progress.tasks.listen ? '再看一次' : '開始 →'}</span>
@@ -428,7 +678,7 @@ function renderTodayView() {
         <section class="card stack-sm">
           <div>
             <h2 style="margin-bottom: 4px;">今日實用小單字</h2>
-            <p class="muted-text" style="margin-bottom: 0;">只用已學假名就能讀懂，點一下聽日語發音</p>
+            <p class="muted-text" style="margin-bottom: 0;">只用已學假名就能讀懂，點一下聽真人日語發音</p>
           </div>
           <div class="mini-words-grid">
             ${miniWordsHtml}
@@ -567,7 +817,7 @@ function renderChartView() {
 
   if (app.chartTab === 'hiragana') {
     const list = app.kanaList.filter((k) => k.group === 'hiragana');
-    bodyHtml = renderMatrixSection(list, BASIC_ROWS, BASIC_COLS, todaySet, '平假名清音 46 字（點擊聽發音與記憶口訣）');
+    bodyHtml = renderMatrixSection(list, BASIC_ROWS, BASIC_COLS, todaySet, '平假名清音 46 字（點擊聽真人發音與發音秘訣）');
   } else if (app.chartTab === 'katakana') {
     const list = app.kanaList.filter((k) => k.group === 'katakana');
     bodyHtml = renderMatrixSection(list, BASIC_ROWS, BASIC_COLS, todaySet, '片假名清音 46 字（外來語必備）');
@@ -647,7 +897,460 @@ function renderChartView() {
   `;
 }
 
-// ---------- VIEW 3: 手寫描紅畫布 ----------
+// ---------- VIEW 3: 🎙️ 發音特訓（Shadowing 跟讀錄音 + 發音辨析與盲聽） ----------
+function getSpeakKanaPool() {
+  const day = getSelectedDayData();
+  if (app.speakPoolMode === 'today' && day) {
+    const list = (day.targetKanaIds || []).map((id) => app.kanaById.get(id)).filter(Boolean);
+    if (list.length > 0) return list;
+  }
+  if (app.speakPoolMode === 'katakana') {
+    return app.kanaList.filter((k) => k.group === 'katakana');
+  }
+  if (app.speakPoolMode === 'dakuten') {
+    return app.kanaList.filter((k) => k.group === 'dakuten' && k.script === 'hiragana');
+  }
+  if (app.speakPoolMode === 'yoon') {
+    return app.kanaList.filter((k) => k.group === 'yoon' && k.script === 'hiragana');
+  }
+  return app.kanaList.filter((k) => k.group === 'hiragana');
+}
+
+function renderSpeakView() {
+  const container = document.getElementById('view-speak');
+  if (!container) return;
+
+  const subTabsHtml = `
+    <div class="segment-tabs" role="tablist" aria-label="發音特訓模式">
+      <button type="button" class="segment-tab ${app.speakSubTab === 'studio' ? 'active' : ''}" data-action="switch-speak-subtab" data-subtab="studio">
+        🎙️ 跟讀錄音工作台
+      </button>
+      <button type="button" class="segment-tab ${app.speakSubTab === 'drills' ? 'active' : ''}" data-action="switch-speak-subtab" data-subtab="drills">
+        👂 發音辨析特訓 (${app.drills.length})
+      </button>
+    </div>
+  `;
+
+  if (app.speakSubTab === 'drills') {
+    renderSpeakDrillsView(container, subTabsHtml);
+    return;
+  }
+
+  const day = getSelectedDayData();
+  const progress = day ? getDayProgress(app.state, day.day) : null;
+  const pool = getSpeakKanaPool();
+
+  if (!app.speakKanaId || !app.kanaById.has(app.speakKanaId)) {
+    app.speakKanaId = pool[0]?.id || app.kanaList[0]?.id;
+  }
+  const currentKana = app.kanaById.get(app.speakKanaId);
+  if (!currentKana) return;
+
+  const dayTargets = day?.targetKanaIds || [];
+  const seenCount = dayTargets.filter((id) => progress?.recognizedIds.includes(id)).length;
+  const isCurrentSeen = Boolean(progress?.recognizedIds.includes(currentKana.id));
+  const isRecording = app.recorder.isRecording();
+  const hasRecording = Boolean(app.recorder.getBlobUrl());
+  const micSupported = VoiceRecorder.isSupported();
+
+  const statusMsg =
+    app.recordStatusText ||
+    (isRecording
+      ? '🔴 正在錄音中… 唸完再點一次停止（最長 6 秒）'
+      : hasRecording
+      ? '✅ 錄音完成！點下方「真人 → 我 連續比對」立刻聽差異'
+      : micSupported
+      ? '先聽一次真人示範，再按下麥克風唸出來跟真人比對吧！'
+      : '此瀏覽器不支援錄音，但仍可完整使用真人示範、慢速與連讀 3 次跟讀喔！');
+
+  const stripHtml = pool
+    .map((k) => {
+      const isActive = k.id === currentKana.id;
+      const isDone = Boolean(progress?.recognizedIds.includes(k.id));
+      return `
+        <button type="button" class="char-strip-btn ${isActive ? 'active' : ''} ${isDone ? 'done' : ''}" data-action="select-speak-kana" data-kana-id="${escapeHtml(k.id)}">
+          <span>${escapeHtml(k.char)}</span>
+          <small>${isDone ? '✓' : escapeHtml(k.romaji)}</small>
+        </button>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    ${subTabsHtml}
+
+    <div class="card stack-sm" style="padding: var(--space-3) var(--space-4);">
+      ${renderVoiceSwitcherHtml(currentKana.char, false)}
+    </div>
+
+    <div class="segment-tabs" role="tablist" aria-label="跟讀字庫切換">
+      <button type="button" class="segment-tab ${app.speakPoolMode === 'today' ? 'active' : ''}" data-action="switch-speak-pool" data-pool="today">
+        Day ${day?.day || 1} 目標 (${seenCount}/${dayTargets.length})
+      </button>
+      <button type="button" class="segment-tab ${app.speakPoolMode === 'hiragana' ? 'active' : ''}" data-action="switch-speak-pool" data-pool="hiragana">
+        平假名
+      </button>
+      <button type="button" class="segment-tab ${app.speakPoolMode === 'katakana' ? 'active' : ''}" data-action="switch-speak-pool" data-pool="katakana">
+        片假名
+      </button>
+      <button type="button" class="segment-tab ${app.speakPoolMode === 'dakuten' ? 'active' : ''}" data-action="switch-speak-pool" data-pool="dakuten">
+        濁音/半濁音
+      </button>
+      <button type="button" class="segment-tab ${app.speakPoolMode === 'yoon' ? 'active' : ''}" data-action="switch-speak-pool" data-pool="yoon">
+        拗音
+      </button>
+    </div>
+
+    <div class="char-strip" aria-label="選擇要跟讀的假名">
+      ${stripHtml}
+    </div>
+
+    <div class="speak-layout">
+      <article class="shadowing-card card stack-md">
+        <div class="row-between">
+          <div class="row-actions">
+            <span class="badge badge-primary">${escapeHtml(getGroupLabel(currentKana.group))}</span>
+            ${currentKana.pairChar ? `<span class="badge">對應 ${escapeHtml(currentKana.pairChar)}</span>` : ''}
+          </div>
+          ${isCurrentSeen ? '<span class="badge badge-success">✓ 已跟讀</span>' : ''}
+        </div>
+
+        <div style="text-align:center;">
+          <div class="big-kana">${escapeHtml(currentKana.char)}</div>
+          <div style="font-size:var(--text-2xl);font-weight:700;color:var(--color-primary);">${escapeHtml(currentKana.romaji)}</div>
+        </div>
+
+        ${renderPronunciationBoxHtml(currentKana)}
+
+        <div class="playback-controls" role="group" aria-label="真人發音播放控制">
+          <button type="button" id="speak-play-normal" class="audio-btn" data-action="speak-kana" data-text="${escapeHtml(currentKana.char)}">
+            🔊 真人示範
+          </button>
+          <button type="button" id="speak-play-slow" class="audio-btn" data-action="speak-kana-slow" data-text="${escapeHtml(currentKana.char)}">
+            🐢 0.7x 慢速
+          </button>
+          <button type="button" id="speak-play-loop" class="audio-btn loop-btn ${app.isLoopingSpeak ? 'playing' : ''}" data-action="speak-repeat" data-text="${escapeHtml(currentKana.char)}">
+            ${app.isLoopingSpeak ? '⏹ 停止連讀' : '🔁 連讀 3 次'}
+          </button>
+        </div>
+
+        ${
+          currentKana.exampleWord
+            ? `
+            <div class="stack-sm">
+              <span class="muted-text" style="font-weight:700;">在真實單字裡聽看看：</span>
+              <button type="button" class="word-chip" style="width:100%;" data-action="speak-word" data-word="${escapeHtml(currentKana.exampleWord.word)}">
+                <div class="row-between" style="width:100%;">
+                  <strong class="word-jp">${escapeHtml(currentKana.exampleWord.word)}</strong>
+                  <span aria-hidden="true">🔊</span>
+                </div>
+                <small class="word-meta">${escapeHtml(currentKana.exampleWord.romaji)} · ${escapeHtml(currentKana.exampleWord.meaning)}</small>
+              </button>
+            </div>
+          `
+            : ''
+        }
+      </article>
+
+      <aside class="record-panel card stack-md">
+        <div>
+          <h3 style="margin-bottom: 4px;">🎙️ 錄音自測與真人比對</h3>
+          <p class="muted-text" style="margin-bottom: 0;">所有錄音只留在你的裝置本機記憶體，絕不上傳伺服器</p>
+        </div>
+
+        <button type="button" id="record-toggle-btn" class="record-btn ${isRecording ? 'recording' : ''}" data-action="toggle-record" aria-pressed="${isRecording}">
+          <span aria-hidden="true">${isRecording ? '⏹' : '🎙️'}</span>
+          <span>${isRecording ? '點我停止錄音' : '按一下開始錄音跟讀'}</span>
+        </button>
+
+        <div id="record-status" class="record-status" role="status">${escapeHtml(statusMsg)}</div>
+
+        ${
+          hasRecording
+            ? `
+            <div class="compare-bar">
+              <button type="button" id="play-user-btn" class="btn btn-secondary btn-sm" data-action="play-user-recording">
+                ▶️ 聽我的錄音
+              </button>
+              <button type="button" id="play-compare-btn" class="btn btn-primary btn-sm ${app.isComparingSpeak ? 'playing' : ''}" data-action="play-ab-comparison">
+                🔁 真人 → 我 連續比對
+              </button>
+            </div>
+          `
+            : ''
+        }
+
+        <div class="mnemonic-box">
+          <strong>💡 順便記住字形口訣</strong>
+          <p style="margin: 4px 0 0;">${escapeHtml(currentKana.mnemonic || '')}</p>
+        </div>
+
+        <div class="row-between" style="margin-top: auto;">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="speak-go-write" data-kana-id="${escapeHtml(currentKana.id)}">
+            ✍️ 去手寫這字
+          </button>
+          <button type="button" class="btn btn-matcha" id="speak-complete-btn" data-action="complete-speak-kana">
+            完成這字跟讀 ✓
+          </button>
+        </div>
+      </aside>
+    </div>
+  `;
+}
+
+function renderSpeakDrillsView(container, subTabsHtml) {
+  const blind = app.blindDrill;
+
+  let blindPanelHtml = '';
+  if (blind) {
+    const answered = blind.answeredId !== null;
+    const target = blind.target;
+    const optionsHtml = blind.options
+      .map((opt) => {
+        let extra = '';
+        if (answered) {
+          if (opt.id === target.id) extra = 'correct';
+          else if (opt.id === blind.answeredId && !blind.isCorrect) extra = 'wrong';
+        }
+        return `
+          <button type="button" class="quiz-option ${extra}" data-action="answer-blind-drill" data-kana-id="${escapeHtml(opt.id)}" ${answered ? 'disabled' : ''}>
+            <span>${escapeHtml(opt.char)}</span>
+            <small style="font-size:0.75rem;color:var(--text-secondary);">${answered ? escapeHtml(opt.romaji) : '點我作答'}</small>
+          </button>
+        `;
+      })
+      .join('');
+
+    let feedbackHtml = '';
+    if (answered) {
+      feedbackHtml = `
+        <div class="feedback-panel ${blind.isCorrect ? 'success' : 'gentle'} stack-sm" role="status">
+          <div class="row-between">
+            <strong>${
+              blind.isCorrect
+                ? `✨ 聽得很準！剛剛念的是「${escapeHtml(target.char)}（${escapeHtml(target.romaji)}）」`
+                : `🌿 差一點！剛剛念的是「${escapeHtml(target.char)}（${escapeHtml(target.romaji)}）」`
+            }</strong>
+            <button type="button" class="audio-btn btn-sm" data-action="speak-kana" data-text="${escapeHtml(target.char)}">🔊 再聽一次</button>
+          </div>
+          ${renderPronunciationBoxHtml(target)}
+          <div class="drill-pair-row">
+            ${blind.options
+              .map(
+                (opt) => `
+                <button type="button" class="drill-pair-btn" data-action="speak-kana" data-text="${escapeHtml(opt.char)}">
+                  <strong>${escapeHtml(opt.char)}</strong>
+                  <small>${escapeHtml(opt.romaji)} 🔊</small>
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+          <div class="row-actions" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="next-blind-drill" data-drill-id="${escapeHtml(blind.drillId)}">
+              🎧 再聽一題 →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    blindPanelHtml = `
+      <article class="card stack-sm" id="blind-drill-card" style="border: 1.5px solid var(--color-primary-border);">
+        <div class="row-between">
+          <div>
+            <span class="badge badge-primary">🎧 立即盲聽小測驗</span>
+            <h3 style="margin: 6px 0 0;">${escapeHtml(blind.drillTitle)}</h3>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="close-blind-drill">✕ 關閉</button>
+        </div>
+        ${blind.pairNote ? `<p class="muted-text" style="margin-bottom:0;">對比重點：${escapeHtml(blind.pairNote)}</p>` : ''}
+        <div class="row-actions" style="justify-content:center; padding: 8px 0;">
+          <button type="button" id="blind-audio-btn" class="audio-btn" data-action="speak-kana" data-text="${escapeHtml(target.char)}">
+            🔊 播放考題真人發音
+          </button>
+          <button type="button" class="audio-btn btn-sm" data-action="speak-kana-slow" data-text="${escapeHtml(target.char)}">
+            🐢 慢速再聽
+          </button>
+        </div>
+        <div class="quiz-options">
+          ${optionsHtml}
+        </div>
+        ${feedbackHtml}
+      </article>
+    `;
+  }
+
+  const drillsHtml =
+    app.drills.length > 0
+      ? `
+      <div class="drill-grid">
+        ${app.drills
+          .map((drill) => {
+            const pairsHtml = (drill.pairs || [])
+              .map((pair) => {
+                const pairKana = (pair.kanaIds || []).map((id) => app.kanaById.get(id)).filter(Boolean);
+                if (pairKana.length === 0) return '';
+                return `
+                  <div class="stack-sm">
+                    <div class="drill-pair-row">
+                      ${pairKana
+                        .map(
+                          (k) => `
+                          <button type="button" class="drill-pair-btn" data-action="speak-kana" data-text="${escapeHtml(k.char)}" aria-label="聽 ${escapeHtml(k.char)} ${escapeHtml(k.romaji)} 發音">
+                            <strong>${escapeHtml(k.char)}</strong>
+                            <small>${escapeHtml(k.romaji)} 🔊</small>
+                            ${k.mouthShape ? `<span class="mouth-chip" style="font-size:0.68rem;">${escapeHtml(k.mouthShape)}</span>` : ''}
+                          </button>
+                        `
+                        )
+                        .join('')}
+                    </div>
+                    ${pair.note ? `<p class="muted-text" style="margin: 0; font-size: var(--text-xs);">${escapeHtml(pair.note)}</p>` : ''}
+                  </div>
+                `;
+              })
+              .join('');
+
+            const wordsHtml = (drill.practiceWords || [])
+              .map(
+                (w) => `
+                <button type="button" class="word-chip" data-action="speak-word" data-word="${escapeHtml(w.word)}">
+                  <div class="row-between" style="width:100%;">
+                    <strong class="word-jp">${escapeHtml(w.word)}</strong>
+                    <span aria-hidden="true">🔊</span>
+                  </div>
+                  <small class="word-meta">${escapeHtml(w.romaji)} · ${escapeHtml(w.meaning)}</small>
+                </button>
+              `
+              )
+              .join('');
+
+            return `
+              <article class="drill-card card stack-sm">
+                <div class="row-between">
+                  <div>
+                    <span class="badge">${escapeHtml(drill.category || '發音辨析')}</span>
+                    <h3 style="margin: 6px 0 0;">${escapeHtml(drill.title)}</h3>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" data-action="start-blind-drill" data-drill-id="${escapeHtml(drill.id)}">
+                    🎧 盲聽小測
+                  </button>
+                </div>
+
+                <div class="pronunciation-box">
+                  <p class="pronunciation-tip" style="margin: 0;">${escapeHtml(drill.focusTip || '')}</p>
+                </div>
+
+                <div class="stack-sm">
+                  ${pairsHtml}
+                </div>
+
+                ${
+                  wordsHtml
+                    ? `
+                    <div class="stack-sm">
+                      <span class="muted-text" style="font-weight:700; font-size: var(--text-xs);">實戰單字點讀對照：</span>
+                      <div class="mini-words-grid">
+                        ${wordsHtml}
+                      </div>
+                    </div>
+                  `
+                    : ''
+                }
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    `
+      : `<div class="card"><p class="muted-text">發音辨析題庫載入中…</p></div>`;
+
+  container.innerHTML = `
+    ${subTabsHtml}
+    <div class="card stack-sm" style="padding: var(--space-3) var(--space-4);">
+      ${renderVoiceSwitcherHtml('う', false)}
+    </div>
+    ${blindPanelHtml}
+    ${drillsHtml}
+  `;
+}
+
+function handleToggleRecord() {
+  if (app.recorder.isRecording()) {
+    app.recorder.stop();
+    return;
+  }
+
+  audioEngine.stopAll();
+  app.isLoopingSpeak = false;
+  app.isComparingSpeak = false;
+  app.recordStatusText = '🔴 正在錄音中… 0.0s / 6.0s';
+
+  app.recorder.start({
+    onTick: (elapsed, max) => {
+      const statusEl = document.getElementById('record-status');
+      const txt = `🔴 正在錄音中… ${elapsed.toFixed(1)}s / ${max.toFixed(0)}s（唸完再按一次停止）`;
+      app.recordStatusText = txt;
+      if (statusEl) statusEl.textContent = txt;
+    },
+    onStop: (blobUrl) => {
+      app.recordStatusText = blobUrl
+        ? '✅ 錄音完成！點下方「真人 → 我 連續比對」聽看看差異吧'
+        : '沒有收到聲音，請再按一次麥克風試試看';
+      renderSpeakView();
+    },
+    onError: (msg) => {
+      app.recordStatusText = msg;
+      showToast(msg, 3600);
+      renderSpeakView();
+    }
+  }).then((started) => {
+    if (started) {
+      renderSpeakView();
+    }
+  });
+}
+
+function handleCompleteSpeakKana() {
+  const day = getSelectedDayData();
+  const kanaId = app.speakKanaId;
+  if (!kanaId || !day) return;
+
+  audioEngine.stopAll();
+  app.recorder.clearRecording();
+  app.recordStatusText = '';
+
+  const targetIds = day.targetKanaIds || [];
+  const { newlyListenDone, newlyDayCompleted } = markKanaRecognized(app.state, day.day, kanaId, targetIds);
+  renderHeaderAndNav();
+
+  if (newlyDayCompleted) {
+    audioEngine.playCelebration();
+    showToast(`🎉 太棒了！Day ${day.day} 三項作業全完成並打卡成功！`, 3500);
+  } else if (newlyListenDone) {
+    audioEngine.playSuccessChime();
+    showToast('🎧 今日聽讀與發音跟讀全數完成！接下來可以去手寫囉', 3000);
+  } else {
+    audioEngine.playSuccessChime();
+    showToast('發音跟讀很棒！已記錄進度 ✓');
+  }
+
+  const pool = getSpeakKanaPool();
+  const progress = getDayProgress(app.state, day.day);
+  const currentIndex = pool.findIndex((k) => k.id === kanaId);
+  const nextUnseen =
+    pool.slice(currentIndex + 1).find((k) => !progress.recognizedIds.includes(k.id)) ||
+    pool.find((k) => !progress.recognizedIds.includes(k.id)) ||
+    pool[(currentIndex + 1) % Math.max(1, pool.length)];
+
+  if (nextUnseen && nextUnseen.id !== kanaId) {
+    app.speakKanaId = nextUnseen.id;
+  }
+  renderSpeakView();
+}
+
+// ---------- VIEW 4: 手寫描紅畫布（支援 S Pen / Apple Pencil 防誤觸與筆尖粗細） ----------
 function getWriteKanaPool() {
   const day = getSelectedDayData();
   if (app.writePoolMode === 'today' && day) {
@@ -658,6 +1361,41 @@ function getWriteKanaPool() {
     return app.kanaList.filter((k) => k.group === 'katakana');
   }
   return app.kanaList.filter((k) => k.group === 'hiragana');
+}
+
+function getWriteIdleHint() {
+  if (app.devicePrefs.stylusOnly) {
+    return '已開啟防手掌誤觸：請用 S Pen / Apple Pencil 描寫';
+  }
+  if (app.activeDevice === 's24ultra') {
+    return '在米字格內用 S Pen 或手指描寫';
+  }
+  if (app.activeDevice === 'ipad') {
+    return '在米字格內用 Apple Pencil 或手指描寫';
+  }
+  return '在米字格內用手指描寫練習';
+}
+
+function updateStylusToolbarUI() {
+  const stylusBtn = document.getElementById('stylus-only-btn');
+  const stylusOnly = Boolean(app.devicePrefs.stylusOnly);
+  if (stylusBtn) {
+    stylusBtn.classList.toggle('active', stylusOnly);
+    stylusBtn.setAttribute('aria-pressed', String(stylusOnly));
+    stylusBtn.innerHTML = `<span aria-hidden="true">${stylusOnly ? '🖊️' : '✋'}</span><span>${stylusOnly ? '僅手寫筆：開' : '防手掌誤觸'}</span>`;
+  }
+
+  const effectiveNib = resolveEffectiveNibSize(app.devicePrefs, app.activeDevice);
+  document.querySelectorAll('.nib-group .nib-btn').forEach((btn) => {
+    const isActive = btn.dataset.nib === effectiveNib;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+
+  const statusEl = document.getElementById('write-stroke-status');
+  if (statusEl && (!app.writingCanvas || app.writingCanvas.getStrokeCount() === 0)) {
+    statusEl.textContent = getWriteIdleHint();
+  }
 }
 
 function renderWriteView() {
@@ -683,6 +1421,8 @@ function renderWriteView() {
   const writtenCount = dayTargets.filter((id) => progress?.writtenIds.includes(id)).length;
   const isCurrentWritten = Boolean(progress?.writtenIds.includes(currentKana.id));
   const showGuide = app.state.settings.showGuide;
+  const stylusOnly = Boolean(app.devicePrefs.stylusOnly);
+  const effectiveNib = resolveEffectiveNibSize(app.devicePrefs, app.activeDevice);
 
   const stripHtml = pool
     .map((k) => {
@@ -763,13 +1503,26 @@ function renderWriteView() {
 
       <div class="write-stage card">
         <div class="row-between" style="width:100%;">
-          <span class="muted-text" id="write-stroke-status">在米字格內用手指或 Apple Pencil 描寫</span>
+          <span class="muted-text" id="write-stroke-status">${escapeHtml(getWriteIdleHint())}</span>
           ${isCurrentWritten ? '<span class="badge badge-success">✓ 已練過</span>' : ''}
         </div>
 
         <div class="canvas-wrapper">
           <div class="canvas-guide-char ${showGuide ? '' : 'hidden'}" id="canvas-guide-char" aria-hidden="true">${escapeHtml(currentKana.char)}</div>
           <canvas id="writing-canvas" class="writing-canvas" aria-label="手寫練習畫布：${escapeHtml(currentKana.char)}"></canvas>
+        </div>
+
+        <div class="stylus-toolbar" aria-label="S Pen 與 Apple Pencil 手寫筆控制列">
+          <button type="button" class="stylus-toggle ${stylusOnly ? 'active' : ''}" id="stylus-only-btn" data-action="toggle-stylus-only" aria-pressed="${stylusOnly}" title="開啟後只接受手寫筆，忽略手掌誤觸">
+            <span aria-hidden="true">${stylusOnly ? '🖊️' : '✋'}</span>
+            <span>${stylusOnly ? '僅手寫筆：開' : '防手掌誤觸'}</span>
+          </button>
+
+          <div class="nib-group" role="group" aria-label="筆尖粗細選擇">
+            <button type="button" class="nib-btn ${effectiveNib === 'fine' ? 'active' : ''}" data-action="set-nib-size" data-nib="fine" aria-pressed="${effectiveNib === 'fine'}" title="細筆尖（推薦 S Pen / Apple Pencil）">細</button>
+            <button type="button" class="nib-btn ${effectiveNib === 'medium' ? 'active' : ''}" data-action="set-nib-size" data-nib="medium" aria-pressed="${effectiveNib === 'medium'}" title="中等筆尖">中</button>
+            <button type="button" class="nib-btn ${effectiveNib === 'bold' ? 'active' : ''}" data-action="set-nib-size" data-nib="bold" aria-pressed="${effectiveNib === 'bold'}" title="粗筆尖（適合手指書寫）">粗</button>
+          </div>
         </div>
 
         <div class="canvas-toolbar">
@@ -793,10 +1546,27 @@ function renderWriteView() {
   const canvasEl = document.getElementById('writing-canvas');
   if (canvasEl) {
     app.writingCanvas = new WritingCanvas(canvasEl, {
+      stylusOnly,
+      nibSize: effectiveNib,
       onChange: (count) => {
         const statusEl = document.getElementById('write-stroke-status');
         if (statusEl) {
-          statusEl.textContent = count > 0 ? `已寫 ${count} 筆 — 寫完按「完成這字 ✓」` : '在米字格內用手指或 Apple Pencil 描寫';
+          statusEl.textContent = count > 0 ? `已寫 ${count} 筆 — 寫完按「完成這字 ✓」` : getWriteIdleHint();
+        }
+      },
+      onFirstPenDetect: () => {
+        if (!app.devicePrefs.stylusOnly) {
+          showToast('🖊️ 偵測到手寫筆！可開啟「防手掌誤觸」避免手掌壓到畫布', 3200);
+        }
+      },
+      onPalmRejected: () => {
+        const now = Date.now();
+        if (now - app.lastPalmNoticeAt > 2500) {
+          app.lastPalmNoticeAt = now;
+          const statusEl = document.getElementById('write-stroke-status');
+          if (statusEl) {
+            statusEl.textContent = '已忽略手掌觸控（僅手寫筆模式開啟中）';
+          }
         }
       }
     });
@@ -838,7 +1608,7 @@ function handleCompleteWriteKana() {
   renderWriteView();
 }
 
-// ---------- VIEW 4: 互動測驗 ----------
+// ---------- VIEW 5: 互動測驗 ----------
 function startQuiz(mode, focusConfusableSetId = null) {
   const session = generateQuizSession({
     mode,
@@ -950,7 +1720,6 @@ function renderQuizView() {
   const day = getSelectedDayData();
   const mistakeIds = getMistakeIds(app.state);
 
-  // Mode Selection Home
   if (!app.quizSession) {
     const mistakeBannerHtml =
       mistakeIds.length > 0
@@ -1000,7 +1769,7 @@ function renderQuizView() {
         <button type="button" class="quiz-mode-card" data-action="start-quiz" data-mode="listen">
           <span style="font-size:1.6rem;" aria-hidden="true">🎧</span>
           <h3 style="margin:4px 0 0;">聽音辨字測驗</h3>
-          <p class="muted-text" style="margin-bottom:4px;">聽日語發音選出正確假名，培養聲音直覺反應</p>
+          <p class="muted-text" style="margin-bottom:4px;">聽真人日語發音選出正確假名，培養聲音直覺反應</p>
           <span class="btn btn-secondary btn-sm">開始聽音練習 →</span>
         </button>
 
@@ -1024,7 +1793,6 @@ function renderQuizView() {
 
   const session = app.quizSession;
 
-  // Finished Summary Screen
   if (session.finished) {
     const total = session.questions.length;
     const pct = Math.round((session.score / Math.max(1, total)) * 100);
@@ -1087,7 +1855,6 @@ function renderQuizView() {
     return;
   }
 
-  // Active Question Screen
   const q = session.questions[session.currentIndex];
   const fb = app.quizFeedback;
   const pct = Math.round(((session.currentIndex + (fb ? 1 : 0)) / session.questions.length) * 100);
@@ -1141,6 +1908,7 @@ function renderQuizView() {
             <button type="button" class="audio-btn btn-sm" data-action="speak-kana" data-text="${escapeHtml(q.kana.char)}">🔊 再聽一次</button>
           </div>
           <p style="margin-bottom:0;"><strong>💡 記憶口訣：</strong>${escapeHtml(q.kana.mnemonic)}</p>
+          ${q.kana.pronunciationTip ? `<p style="margin-bottom:0;"><strong>🗣️ 發音秘訣：</strong>${escapeHtml(q.kana.pronunciationTip)}</p>` : ''}
           ${extraTip ? `<p style="margin-bottom:0;"><strong>👀 辨別技巧：</strong>${escapeHtml(extraTip)}</p>` : ''}
           <p class="muted-text" style="margin-bottom:0;">已溫柔加入待複習清單，之後連續答對 2 次就會自動移出。</p>
           <div class="row-actions" style="justify-content:flex-end;">
@@ -1184,7 +1952,7 @@ function renderQuizView() {
             : `
             <div class="row-actions" style="justify-content:center;">
               <button type="button" id="quiz-audio-btn" class="audio-btn" data-action="speak-kana" data-text="${escapeHtml(q.audioText)}">
-                🔊 播放日語發音
+                🔊 播放真人發音
               </button>
               <button type="button" class="audio-btn btn-sm" data-action="speak-kana-slow" data-text="${escapeHtml(q.audioText)}">
                 🐢 慢速播放
@@ -1275,6 +2043,8 @@ function renderFlashcardModal() {
       <button type="button" class="icon-btn" data-close-modal="flashcard-modal" aria-label="關閉字卡">✕</button>
     </div>
 
+    ${renderVoiceSwitcherHtml(kana.char, true)}
+
     <div class="stack-sm" style="text-align:center;">
       <div class="big-kana" id="flashcard-title">${escapeHtml(kana.char)}</div>
       <div style="font-size:var(--text-2xl);font-weight:700;color:var(--color-primary);">${escapeHtml(kana.romaji)}</div>
@@ -1287,13 +2057,15 @@ function renderFlashcardModal() {
       }
       <div class="row-actions" style="justify-content:center;">
         <button type="button" id="flashcard-audio-normal" class="audio-btn" data-action="speak-kana" data-text="${escapeHtml(kana.char)}">
-          🔊 正常發音
+          🔊 真人發音
         </button>
         <button type="button" class="audio-btn" data-action="speak-kana-slow" data-text="${escapeHtml(kana.char)}">
-          🐢 慢速發音
+          🐢 0.7x 慢速
         </button>
       </div>
     </div>
+
+    ${renderPronunciationBoxHtml(kana)}
 
     <div class="mnemonic-box">
       <strong>💡 圖像記憶口訣</strong>
@@ -1345,9 +2117,14 @@ function renderFlashcardModal() {
     }
 
     <div class="row-between">
-      <button type="button" class="btn btn-secondary" data-action="flashcard-go-write" data-kana-id="${escapeHtml(kana.id)}">
-        ✍️ 去手寫這字
-      </button>
+      <div class="row-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="flashcard-go-speak" data-kana-id="${escapeHtml(kana.id)}">
+          🎙️ 跟讀錄音
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="flashcard-go-write" data-kana-id="${escapeHtml(kana.id)}">
+          ✍️ 手寫
+        </button>
+      </div>
       ${
         isTodayTarget && nextTargetId && nextTargetId !== kana.id
           ? `<button type="button" class="btn btn-primary" data-action="jump-flashcard" data-kana-id="${escapeHtml(nextTargetId)}">我認識了，下一個 →</button>`
@@ -1367,7 +2144,7 @@ function closeModal(modalId) {
   }
 }
 
-// ---------- SYNC & SETTINGS MODAL ----------
+// ---------- SYNC, DEVICE MODE, VOICE & SETTINGS MODAL ----------
 function openSyncModal() {
   app.resetConfirmArmed = false;
   renderSyncModal();
@@ -1376,6 +2153,45 @@ function openSyncModal() {
     modal.hidden = false;
     modal.setAttribute('aria-hidden', 'false');
   }
+}
+
+function renderInstallGuideHtml() {
+  if (app.isStandalone) {
+    return `
+      <div class="install-card stack-sm">
+        <strong>✅ 已透過主畫面 App 模式開啟</strong>
+        <p class="muted-text" style="margin-bottom:0;">所有課程與常用真人音檔皆已快取，離線也能流暢學習與手寫練習。</p>
+      </div>
+    `;
+  }
+
+  if (app.deferredInstallPrompt) {
+    return `
+      <div class="install-card stack-sm">
+        <strong>📲 一鍵安裝到主畫面（Android / Galaxy S24 Ultra）</strong>
+        <p class="muted-text" style="margin-bottom:0;">安裝後享有全螢幕、離線使用與長按圖示快捷方式（直達今日作業／發音／手寫／測驗）。</p>
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary btn-sm install-btn" data-action="trigger-install">📲 立即安裝 App</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (app.activeDevice === 's24ultra') {
+    return `
+      <div class="install-card stack-sm">
+        <strong>📲 Galaxy S24 Ultra 加入主畫面指引</strong>
+        <p class="muted-text" style="margin-bottom:0;">在 <strong>Chrome</strong> 點右上角「⋮」→「安裝應用程式」，或在 <strong>Samsung Internet</strong> 點右下角「☰」→「新增頁面至 → 主螢幕」，即可獲得原生圖示與長按快捷方式。</p>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="install-card stack-sm">
+      <strong>📲 iPhone / iPad Safari 加入主畫面指引</strong>
+      <p class="muted-text" style="margin-bottom:0;">使用 Safari 開啟本頁，點選「分享 ⬆️」按鈕 →「加入主畫面」，即可全螢幕離線學習並流暢使用 Apple Pencil 手寫。</p>
+    </div>
+  `;
 }
 
 function renderSyncModal() {
@@ -1388,10 +2204,19 @@ function renderSyncModal() {
   const mistakeCount = getMistakeIds(app.state).length;
   const streakCount = getEffectiveStreak(app.state);
   const isSlow = app.state.settings.speechRate === 'slow';
+  const currentMode = app.devicePrefs.deviceMode;
+  const activeLabel = DEVICE_LABELS[app.activeDevice] || 'iPhone';
+
+  const deviceOptions = [
+    { id: 'auto', label: '✨ 自動偵測', desc: `目前：${activeLabel}` },
+    { id: 'iphone', label: '📱 iPhone', desc: '單手底部導覽' },
+    { id: 'ipad', label: '📲 iPad', desc: '雙欄＋Apple Pencil' },
+    { id: 's24ultra', label: '🖊️ Galaxy S24 Ultra', desc: 'One UI＋S Pen' }
+  ];
 
   dialog.innerHTML = `
     <div class="row-between">
-      <h2 id="sync-modal-title" style="margin-bottom:0;">設定與跨裝置同步</h2>
+      <h2 id="sync-modal-title" style="margin-bottom:0;">設定與三裝置同步</h2>
       <button type="button" class="icon-btn" data-close-modal="sync-modal" aria-label="關閉設定視窗">✕</button>
     </div>
 
@@ -1415,16 +2240,44 @@ function renderSyncModal() {
     </div>
 
     <div class="stack-sm">
+      <h3 style="margin-bottom:0;">🎙️ 真人感發音聲線</h3>
+      <p class="muted-text" style="margin-bottom:0;">內建自然日語 MP3 真人感語音（聽過自動離線快取），亦可隨時切換裝置系統語音。</p>
+      ${renderVoiceSwitcherHtml('あ', false)}
+    </div>
+
+    <div class="stack-sm">
+      <div class="row-between">
+        <h3 style="margin-bottom:0;">📐 裝置專屬顯示模式</h3>
+        <span class="device-badge">${escapeHtml(activeLabel)}</span>
+      </div>
+      <p class="muted-text" style="margin-bottom:0;">本設定僅儲存在目前這台裝置，匯入跨裝置同步碼時不會被覆蓋。</p>
+      <div class="device-switcher" role="radiogroup" aria-label="裝置專屬顯示模式">
+        ${deviceOptions
+          .map(
+            (opt) => `
+            <button type="button" class="device-chip ${currentMode === opt.id ? 'active' : ''}" data-action="set-device-mode" data-mode="${opt.id}" aria-pressed="${currentMode === opt.id}">
+              <span>${escapeHtml(opt.label)}</span>
+              <small>${escapeHtml(opt.desc)}</small>
+            </button>
+          `
+          )
+          .join('')}
+      </div>
+    </div>
+
+    ${renderInstallGuideHtml()}
+
+    <div class="stack-sm">
       <h3 style="margin-bottom:0;">🔊 預設發音語速</h3>
       <div class="segment-tabs">
-        <button type="button" class="segment-tab ${!isSlow ? 'active' : ''}" data-action="set-speed" data-speed="normal">正常語速 (0.95x)</button>
-        <button type="button" class="segment-tab ${isSlow ? 'active' : ''}" data-action="set-speed" data-speed="slow">慢速清晰 (0.6x)</button>
+        <button type="button" class="segment-tab ${!isSlow ? 'active' : ''}" data-action="set-speed" data-speed="normal">正常語速 (1.0x)</button>
+        <button type="button" class="segment-tab ${isSlow ? 'active' : ''}" data-action="set-speed" data-speed="slow">慢速清晰 (0.72x)</button>
       </div>
     </div>
 
     <div class="stack-sm">
-      <h3 style="margin-bottom:0;">📱 iPhone ⇄ iPad 進度同步碼</h3>
-      <p class="muted-text" style="margin-bottom:0;">免註冊帳號也能同步！複製同步碼傳給自己（AirDrop、備忘錄、LINE），到另一台裝置貼上即可還原全部進度。</p>
+      <h3 style="margin-bottom:0;">📱 iPhone ⇄ iPad ⇄ S24 Ultra 同步碼</h3>
+      <p class="muted-text" style="margin-bottom:0;">免註冊帳號也能三裝置同步！複製同步碼傳給自己（AirDrop、LINE、備忘錄），貼到另一台裝置即可還原進度，並保留各裝置原本的顯示模式。</p>
       <textarea id="sync-export-area" class="sync-textarea" readonly rows="3" aria-label="目前進度同步碼">${escapeHtml(syncCode)}</textarea>
       <div class="row-actions">
         <button type="button" class="btn btn-primary btn-sm" data-action="copy-sync-code">📋 一鍵複製同步碼</button>
@@ -1501,15 +2354,17 @@ function applyImportedState(restored) {
   app.state = restored;
   app.selectedDay = app.daysByNum.has(restored.currentDay) ? restored.currentDay : 1;
   app.writeKanaId = getDefaultWriteKanaId(app.selectedDay);
+  app.speakKanaId = getDefaultSpeakKanaId(app.selectedDay);
   app.quizSession = null;
   app.quizFeedback = null;
   renderHeaderAndNav();
   if (app.activeView === 'today') renderTodayView();
   else if (app.activeView === 'chart') renderChartView();
+  else if (app.activeView === 'speak') renderSpeakView();
   else if (app.activeView === 'write') renderWriteView();
   else if (app.activeView === 'quiz') renderQuizView();
   renderSyncModal();
-  showToast('✨ 學習進度已成功還原！');
+  showToast('✨ 學習進度已成功還原（本機裝置模式已保留）！');
 }
 
 // ---------- Event Delegation ----------
@@ -1517,6 +2372,38 @@ function bindGlobalEvents() {
   audioEngine.onMissingVoiceNotice = () => {
     showToast('此裝置尚未安裝日語語音，已使用柔和提示音輔助；可在系統語音設定下載日語語音', 4200);
   };
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    app.deferredInstallPrompt = e;
+    renderInstallBanner();
+    renderSyncModalIfOpen();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    app.deferredInstallPrompt = null;
+    app.isStandalone = true;
+    renderInstallBanner();
+    renderSyncModalIfOpen();
+    showToast('🎉 KanaStep 已成功安裝到主畫面！');
+  });
+
+  window.addEventListener('resize', () => {
+    if (app.devicePrefs.deviceMode === 'auto') {
+      const prev = app.activeDevice;
+      applyDeviceMode();
+      if (prev !== app.activeDevice) {
+        renderSyncModalIfOpen();
+      }
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hashView = getViewFromHash();
+    if (hashView && hashView !== app.activeView) {
+      switchView(hashView);
+    }
+  });
 
   const brandTrigger = document.getElementById('brand-home-trigger');
   if (brandTrigger) {
@@ -1529,6 +2416,11 @@ function bindGlobalEvents() {
     });
   }
 
+  const deviceBadgeBtn = document.getElementById('device-badge-btn');
+  if (deviceBadgeBtn) {
+    deviceBadgeBtn.addEventListener('click', openSyncModal);
+  }
+
   const speedBtn = document.getElementById('speed-toggle-btn');
   if (speedBtn) {
     speedBtn.addEventListener('click', () => {
@@ -1536,7 +2428,7 @@ function bindGlobalEvents() {
       app.state.settings.speechRate = next;
       saveState(app.state);
       renderHeaderAndNav();
-      showToast(next === 'slow' ? '🐢 已切換為慢速清晰發音 (0.6x)' : '🔊 已切換為正常語速 (0.95x)');
+      showToast(next === 'slow' ? '🐢 已切換為慢速清晰發音 (0.72x)' : '🔊 已切換為正常語速 (1.0x)');
     });
   }
 
@@ -1563,6 +2455,263 @@ function bindGlobalEvents() {
     const action = actionEl.dataset.action;
 
     switch (action) {
+      case 'trigger-install': {
+        triggerPwaInstall();
+        break;
+      }
+
+      case 'dismiss-install-banner': {
+        app.installBannerDismissed = true;
+        renderInstallBanner();
+        break;
+      }
+
+      case 'set-voice-mode': {
+        const voice = actionEl.dataset.voice;
+        if (['female', 'male', 'system'].includes(voice)) {
+          app.devicePrefs.voiceMode = voice;
+          saveDevicePrefs(app.devicePrefs);
+          audioEngine.setVoiceMode(voice);
+          const meta = audioEngine.getVoiceMeta();
+          const names = {
+            female: `👩 ${meta.female?.label || '真人女聲'}`,
+            male: `👨 ${meta.male?.label || '真人男聲'}`,
+            system: '🔊 系統語音'
+          };
+          showToast(`已切換發音聲線：${names[voice]}`);
+          if (app.activeView === 'today') renderTodayView();
+          else if (app.activeView === 'speak') renderSpeakView();
+          renderSyncModalIfOpen();
+          renderFlashcardModalIfOpen();
+        }
+        break;
+      }
+
+      case 'set-device-mode': {
+        const mode = actionEl.dataset.mode;
+        if (['auto', 'iphone', 'ipad', 's24ultra'].includes(mode)) {
+          app.devicePrefs.deviceMode = mode;
+          saveDevicePrefs(app.devicePrefs);
+          applyDeviceMode();
+          renderSyncModal();
+          const label = DEVICE_LABELS[app.activeDevice] || 'iPhone';
+          showToast(
+            mode === 'auto'
+              ? `✨ 已切換為自動偵測（目前：${label}）`
+              : `📐 已切換為 ${label} 專屬模式`
+          );
+        }
+        break;
+      }
+
+      case 'toggle-stylus-only': {
+        app.devicePrefs.stylusOnly = !app.devicePrefs.stylusOnly;
+        saveDevicePrefs(app.devicePrefs);
+        if (app.writingCanvas) {
+          app.writingCanvas.setStylusOnly(app.devicePrefs.stylusOnly);
+        }
+        updateStylusToolbarUI();
+        showToast(
+          app.devicePrefs.stylusOnly
+            ? '🖊️ 已開啟防手掌誤觸（僅接受 S Pen / Apple Pencil）'
+            : '✋ 已關閉防手掌誤觸（手指與手寫筆皆可書寫）'
+        );
+        break;
+      }
+
+      case 'set-nib-size': {
+        const nib = actionEl.dataset.nib;
+        if (['fine', 'medium', 'bold'].includes(nib)) {
+          app.devicePrefs.nibSize = nib;
+          saveDevicePrefs(app.devicePrefs);
+          if (app.writingCanvas) {
+            app.writingCanvas.setNibSize(nib);
+          }
+          updateStylusToolbarUI();
+          const nibNames = { fine: '細筆尖（S Pen / Pencil）', medium: '中等筆尖', bold: '粗筆尖（手指）' };
+          showToast(`✍️ 已切換為${nibNames[nib]}`);
+        }
+        break;
+      }
+
+      // ---- Speak View Actions ----
+      case 'go-speak-today': {
+        app.speakSubTab = 'studio';
+        app.speakPoolMode = 'today';
+        app.speakKanaId = getDefaultSpeakKanaId(app.selectedDay);
+        switchView('speak');
+        break;
+      }
+
+      case 'switch-speak-subtab': {
+        audioEngine.stopAll();
+        app.isLoopingSpeak = false;
+        app.isComparingSpeak = false;
+        app.speakSubTab = actionEl.dataset.subtab === 'drills' ? 'drills' : 'studio';
+        renderSpeakView();
+        break;
+      }
+
+      case 'switch-speak-pool': {
+        audioEngine.stopAll();
+        app.isLoopingSpeak = false;
+        app.recorder.clearRecording();
+        app.recordStatusText = '';
+        app.speakPoolMode = actionEl.dataset.pool || 'today';
+        const pool = getSpeakKanaPool();
+        app.speakKanaId =
+          app.speakPoolMode === 'today'
+            ? getDefaultSpeakKanaId(app.selectedDay)
+            : pool[0]?.id || app.speakKanaId;
+        renderSpeakView();
+        break;
+      }
+
+      case 'select-speak-kana': {
+        const kanaId = actionEl.dataset.kanaId;
+        if (app.kanaById.has(kanaId)) {
+          audioEngine.stopAll();
+          app.isLoopingSpeak = false;
+          app.isComparingSpeak = false;
+          app.recorder.clearRecording();
+          app.recordStatusText = '';
+          app.speakKanaId = kanaId;
+          renderSpeakView();
+          const k = app.kanaById.get(kanaId);
+          if (k) speakWithVisual(k.char, document.getElementById('speak-play-normal'));
+        }
+        break;
+      }
+
+      case 'speak-repeat': {
+        const text = actionEl.dataset.text;
+        if (app.isLoopingSpeak) {
+          audioEngine.stopAll();
+          app.isLoopingSpeak = false;
+          renderSpeakView();
+          break;
+        }
+        app.isLoopingSpeak = true;
+        actionEl.classList.add('playing');
+        audioEngine.speakRepeat(text, 3, 650, {
+          onProgress: (step, total) => {
+            const btn = document.getElementById('speak-play-loop');
+            if (btn) {
+              btn.classList.add('playing');
+              btn.textContent = `🔁 連讀中 (${step}/${total})`;
+            }
+          },
+          onEnd: () => {
+            app.isLoopingSpeak = false;
+            const btn = document.getElementById('speak-play-loop');
+            if (btn) {
+              btn.classList.remove('playing');
+              btn.textContent = '🔁 連讀 3 次';
+            }
+          }
+        });
+        break;
+      }
+
+      case 'toggle-record': {
+        handleToggleRecord();
+        break;
+      }
+
+      case 'play-user-recording': {
+        const blobUrl = app.recorder.getBlobUrl();
+        if (!blobUrl) break;
+        const btn = document.getElementById('play-user-btn');
+        audioEngine.playBlobUrl(blobUrl, {
+          onStart: () => {
+            if (btn) btn.classList.add('playing');
+            const st = document.getElementById('record-status');
+            if (st) st.textContent = '▶️ 正在播放你的錄音…';
+          },
+          onEnd: () => {
+            if (btn) btn.classList.remove('playing');
+            const st = document.getElementById('record-status');
+            if (st) st.textContent = '✅ 播放完畢，可以點「真人 → 我 連續比對」對照發音！';
+          }
+        });
+        break;
+      }
+
+      case 'play-ab-comparison': {
+        const blobUrl = app.recorder.getBlobUrl();
+        const k = app.kanaById.get(app.speakKanaId);
+        if (!blobUrl || !k) break;
+        app.isComparingSpeak = true;
+        const btn = document.getElementById('play-compare-btn');
+        if (btn) btn.classList.add('playing');
+        audioEngine.playComparison(k.char, blobUrl, {
+          gapMs: 450,
+          onStage: (stage) => {
+            const st = document.getElementById('record-status');
+            if (!st) return;
+            st.textContent = stage === 'model' ? '🔊 [1/2] 先聽真人標準示範…' : '🎙️ [2/2] 接著聽你的發音…';
+          },
+          onEnd: () => {
+            app.isComparingSpeak = false;
+            if (btn) btn.classList.remove('playing');
+            const st = document.getElementById('record-status');
+            if (st) st.textContent = '✨ 比對完成！覺得有差異可以再重錄一次喔';
+          }
+        });
+        break;
+      }
+
+      case 'complete-speak-kana': {
+        handleCompleteSpeakKana();
+        break;
+      }
+
+      case 'speak-go-write': {
+        const kanaId = actionEl.dataset.kanaId;
+        switchView('write', { kanaId });
+        break;
+      }
+
+      case 'start-blind-drill':
+      case 'next-blind-drill': {
+        const drillId = actionEl.dataset.drillId;
+        const drill = app.drillsById.get(drillId);
+        const q = buildBlindDrillQuestion(drill, app.kanaById);
+        if (!q) {
+          showToast('這組目前沒有可盲聽的對比假名');
+          break;
+        }
+        app.blindDrill = q;
+        renderSpeakView();
+        setTimeout(() => {
+          const card = document.getElementById('blind-drill-card');
+          if (card && typeof card.scrollIntoView === 'function') {
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          speakWithVisual(q.target.char, document.getElementById('blind-audio-btn'));
+        }, 120);
+        break;
+      }
+
+      case 'answer-blind-drill': {
+        const chosenId = actionEl.dataset.kanaId;
+        if (!app.blindDrill || app.blindDrill.answeredId !== null) break;
+        const isCorrect = chosenId === app.blindDrill.target.id;
+        app.blindDrill.answeredId = chosenId;
+        app.blindDrill.isCorrect = isCorrect;
+        if (isCorrect) audioEngine.playSuccessChime();
+        else audioEngine.playGentleHint();
+        renderSpeakView();
+        break;
+      }
+
+      case 'close-blind-drill': {
+        app.blindDrill = null;
+        renderSpeakView();
+        break;
+      }
+
+      // ---- Today, Chart, Flashcard, Write, Quiz, Sync Actions ----
       case 'select-day':
       case 'go-next-day': {
         const dayNum = Number(actionEl.dataset.day);
@@ -1572,6 +2721,8 @@ function bindGlobalEvents() {
           saveState(app.state);
           app.writeKanaId = getDefaultWriteKanaId(dayNum);
           app.writePoolMode = 'today';
+          app.speakKanaId = getDefaultSpeakKanaId(dayNum);
+          app.speakPoolMode = 'today';
           renderTodayView();
         }
         break;
@@ -1669,6 +2820,13 @@ function bindGlobalEvents() {
       case 'jump-flashcard': {
         const kanaId = actionEl.dataset.kanaId;
         openFlashcardModal(kanaId, { autoPlay: true });
+        break;
+      }
+
+      case 'flashcard-go-speak': {
+        const kanaId = actionEl.dataset.kanaId;
+        closeModal('flashcard-modal');
+        switchView('speak', { kanaId, subTab: 'studio' });
         break;
       }
 
@@ -1772,7 +2930,7 @@ function bindGlobalEvents() {
         saveState(app.state);
         renderHeaderAndNav();
         renderSyncModal();
-        showToast(speed === 'slow' ? '🐢 已設定為慢速清晰發音' : '🔊 已設定為正常語速');
+        showToast(speed === 'slow' ? '🐢 已設定為慢速清晰發音 (0.72x)' : '🔊 已設定為正常語速 (1.0x)');
         break;
       }
 
@@ -1857,11 +3015,17 @@ function registerServiceWorker() {
 async function init() {
   bindGlobalEvents();
   registerServiceWorker();
+  renderInstallBanner();
 
   try {
     await loadAllData();
-    renderHeaderAndNav();
-    renderTodayView();
+    const initialView = getViewFromHash() || 'today';
+    if (initialView !== 'today') {
+      switchView(initialView);
+    } else {
+      renderHeaderAndNav();
+      renderTodayView();
+    }
   } catch (err) {
     const todayView = document.getElementById('view-today');
     if (todayView) {

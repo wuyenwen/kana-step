@@ -1,0 +1,264 @@
+{
+  "drills": [
+    {
+      "id": "drill-vowel-u-o",
+      "title": "母音關鍵：う vs お",
+      "category": "母音辨析",
+      "focusTip": "台灣學習者最常把「う」唸成噘嘴的注音「ㄨ」！唸「う」時雙唇要放平微扁、不往前突出；唸「お」時雙唇才微微收圓並全程保持不動，別滑成「ㄡ」。",
+      "pairs": [
+        {
+          "kanaIds": ["h-u", "h-o"],
+          "note": "う 雙唇微扁不噘嘴；お 雙唇微圓固定不動。"
+        },
+        {
+          "kanaIds": ["h-ku", "h-ko"],
+          "note": "く 保持扁唇輕吐；こ 收圓嘴型、聲音更渾厚。"
+        },
+        {
+          "kanaIds": ["h-su", "h-so"],
+          "note": "す 扁唇吹氣像輕短的「思」；そ 嘴型微圓短促。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "うみ", "romaji": "umi", "meaning": "大海"},
+        {"word": "うえ", "romaji": "ue", "meaning": "上面"},
+        {"word": "あお", "romaji": "ao", "meaning": "藍色"},
+        {"word": "こえ", "romaji": "koe", "meaning": "聲音"}
+      ]
+    },
+    {
+      "id": "drill-voicing-ka-ga",
+      "title": "清音 vs 濁音：か行 vs が行",
+      "category": "清濁音對比",
+      "focusTip": "把手輕放在喉結上試試：唸「か行」時聲帶不振動、像輕柔送氣的ㄎ；唸「が行」時聲帶要先明顯振動出「嗡嗡」感，音色更低沉厚實。",
+      "pairs": [
+        {
+          "kanaIds": ["h-ka", "h-ga"],
+          "note": "か 清脆無聲帶振動；が 喉嚨先振動發出渾厚 g 音。"
+        },
+        {
+          "kanaIds": ["h-ki", "h-gi"],
+          "note": "き 輕快不濁；ぎ 帶聲帶振動，注意與中文「基」不同。"
+        },
+        {
+          "kanaIds": ["h-ko", "h-go"],
+          "note": "こ 輕柔清音；ご 沉穩濁音，如「ごはん（米飯）」。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "かき", "romaji": "kaki", "meaning": "柿子"},
+        {"word": "かぎ", "romaji": "kagi", "meaning": "鑰匙"},
+        {"word": "ごはん", "romaji": "gohan", "meaning": "米飯"},
+        {"word": "げんき", "romaji": "genki", "meaning": "有精神"}
+      ]
+    },
+    {
+      "id": "drill-voicing-sa-za",
+      "title": "清音 vs 濁音：さ行 vs ざ行",
+      "category": "清濁音對比",
+      "focusTip": "「さ行」像清風嘶嘶聲、「ざ行」像蜜蜂嗡嗡震動聲！特別注意「し（輕柔西）」對應「じ（聲帶振動的 ji）」，兩者都不捲舌。",
+      "pairs": [
+        {
+          "kanaIds": ["h-sa", "h-za"],
+          "note": "さ 單純氣流摩擦；ざ 加上聲帶振動像 z 音。"
+        },
+        {
+          "kanaIds": ["h-shi", "h-ji"],
+          "note": "し 輕柔清音「西」；じ 聲帶振動的溫柔 ji 音。"
+        },
+        {
+          "kanaIds": ["h-su", "h-zu"],
+          "note": "す 扁唇無聲摩擦；ず 扁唇帶聲帶嗡鳴。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "さかな", "romaji": "sakana", "meaning": "魚"},
+        {"word": "ざっし", "romaji": "zasshi", "meaning": "雜誌"},
+        {"word": "じかん", "romaji": "jikan", "meaning": "時間"},
+        {"word": "ちず", "romaji": "chizu", "meaning": "地圖"}
+      ]
+    },
+    {
+      "id": "drill-voicing-ta-da",
+      "title": "清音 vs 濁音：た行 vs だ行",
+      "category": "清濁音對比",
+      "focusTip": "「た・て・と」是清脆輕送氣的 t 音（聲帶不震）；「だ・で・ど」舌尖位置完全一樣，只要加上聲帶振動就變成沉穩的 d 音！",
+      "pairs": [
+        {
+          "kanaIds": ["h-ta", "h-da"],
+          "note": "た 輕快清音；だ 舌尖抵齒齦同時聲帶振動。"
+        },
+        {
+          "kanaIds": ["h-te", "h-de"],
+          "note": "て 手的發音（清）；で 電車的開頭音（濁）。"
+        },
+        {
+          "kanaIds": ["h-to", "h-do"],
+          "note": "と 小鳥「とり」的清音；ど 窗戶「まど」的濁音。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "たまご", "romaji": "tamago", "meaning": "雞蛋"},
+        {"word": "だいがく", "romaji": "daigaku", "meaning": "大學"},
+        {"word": "て", "romaji": "te", "meaning": "手"},
+        {"word": "でんしゃ", "romaji": "densha", "meaning": "電車"}
+      ]
+    },
+    {
+      "id": "drill-threeway-ha-ba-pa",
+      "title": "清・濁・半濁三連發：は / ば / ぱ",
+      "category": "清濁半濁對比",
+      "focusTip": "は行是唯一有「三段變身」的一行！清音（は）不閉唇輕吐氣；濁音（ば）閉唇＋聲帶振動爆開；半濁音（ぱ）閉唇不震聲帶、清脆「啵」一聲爆破。",
+      "pairs": [
+        {
+          "kanaIds": ["h-ha", "h-ba", "h-pa"],
+          "note": "は 喉嚨輕吐氣；ば 閉唇帶濁音；ぱ 閉唇清脆爆破。"
+        },
+        {
+          "kanaIds": ["h-hi", "h-bi", "h-pi"],
+          "note": "ひ 微笑吐氣；び 濁音 bi；ぴ 輕快可愛的 pi。"
+        },
+        {
+          "kanaIds": ["h-ho", "h-bo", "h-po"],
+          "note": "ほ 輕吐 ho；ぼ 沉穩 bo；ぽ 彈跳清脆 po。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "はな", "romaji": "hana", "meaning": "花朵"},
+        {"word": "かばん", "romaji": "kaban", "meaning": "包包"},
+        {"word": "パン", "romaji": "pan", "meaning": "麵包"},
+        {"word": "バス", "romaji": "basu", "meaning": "公車"}
+      ]
+    },
+    {
+      "id": "drill-consonant-shi-chi",
+      "title": "易混子音：し vs ち",
+      "category": "易混子音",
+      "focusTip": "「し」氣流持續順順吹出（摩擦音，像拉長的「西」）；「ち」舌面先擋住氣流再瞬間彈開（塞擦音，像清脆的「七」），兩個都不要捲舌！",
+      "pairs": [
+        {
+          "kanaIds": ["h-shi", "h-chi"],
+          "note": "し 氣流直接順出；ち 先微微塞住再爆出氣流。"
+        },
+        {
+          "kanaIds": ["h-ji", "h-chi"],
+          "note": "じ 有聲帶振動的濁音；ち 清脆不震聲帶。"
+        },
+        {
+          "kanaIds": ["k-shi", "k-chi"],
+          "note": "片假名同音對照：シ（shi）vs チ（chi）。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "しろ", "romaji": "shiro", "meaning": "白色"},
+        {"word": "ちず", "romaji": "chizu", "meaning": "地圖"},
+        {"word": "した", "romaji": "shita", "meaning": "下面"},
+        {"word": "チーズ", "romaji": "chi-zu", "meaning": "起司"}
+      ]
+    },
+    {
+      "id": "drill-consonant-su-tsu",
+      "title": "易混子音：す vs つ",
+      "category": "易混子音",
+      "focusTip": "兩者嘴唇都要保持微扁（絕不撅嘴成ㄨ）！差別在「す」直接嘶嘶吹氣，「つ」舌尖要先輕頂上齒背後瞬間彈開，像極短促的「次」。",
+      "pairs": [
+        {
+          "kanaIds": ["h-su", "h-tsu"],
+          "note": "す 氣流平順滑出；つ 舌尖先擋一下再清脆爆出。"
+        },
+        {
+          "kanaIds": ["h-zu", "h-tsu"],
+          "note": "ず 帶聲帶震動的濁音；つ 清脆無聲帶震動。"
+        },
+        {
+          "kanaIds": ["k-su", "k-tsu"],
+          "note": "外來語超常混用：ス（su）vs ツ（tsu），如アイス與シャツ。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "すし", "romaji": "sushi", "meaning": "壽司"},
+        {"word": "つき", "romaji": "tsuki", "meaning": "月亮"},
+        {"word": "くつ", "romaji": "kutsu", "meaning": "鞋子"},
+        {"word": "アイス", "romaji": "aisu", "meaning": "冰淇淋"}
+      ]
+    },
+    {
+      "id": "drill-bilabial-fu-ho-he",
+      "title": "雙唇輕吹氣：ふ vs ほ vs へ",
+      "category": "發音部位特訓",
+      "focusTip": "唸「ふ」最大的祕訣是「上排牙齒絕不能咬下唇」！想像面前有一根蠟燭，雙唇留一條細縫輕輕向前吹氣，聽起來自然介於「呼」與「夫」之間。",
+      "pairs": [
+        {
+          "kanaIds": ["h-fu", "h-ho", "h-he"],
+          "note": "ふ 雙唇細縫輕吹；ほ／へ 氣流從喉嚨深處輕吐。"
+        },
+        {
+          "kanaIds": ["h-fu", "h-u"],
+          "note": "ふ 開頭帶雙唇吹氣聲；う 只有扁唇母音無吹氣。"
+        },
+        {
+          "kanaIds": ["h-fu", "h-bu", "h-pu"],
+          "note": "ふ 雙唇留縫；ぶ／ぷ 雙唇先完全閉合再爆開。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "ふゆ", "romaji": "fuyu", "meaning": "冬天"},
+        {"word": "ほし", "romaji": "hoshi", "meaning": "星星"},
+        {"word": "へや", "romaji": "heya", "meaning": "房間"},
+        {"word": "コーヒー", "romaji": "ko-hi-", "meaning": "咖啡"}
+      ]
+    },
+    {
+      "id": "drill-flap-r-row",
+      "title": "彈舌音特訓：ら・り・る・れ・ろ",
+      "category": "發音部位特訓",
+      "focusTip": "日語ら行絕對不是捲舌的英文 R！秘訣是「舌尖輕點一下上排牙齦後方就立刻彈開」，發音介於注音ㄌ、ㄉ與英文 L 之間，越輕巧越像日本人！",
+      "pairs": [
+        {
+          "kanaIds": ["h-ra", "h-ri", "h-ru"],
+          "note": "舌尖輕彈上齒齦即放，特別注意「る」依然保持扁唇不撅嘴。"
+        },
+        {
+          "kanaIds": ["h-re", "h-ro"],
+          "note": "れ 嘴角平展清亮；ろ 雙唇微圓固定、別滑成「樓」。"
+        },
+        {
+          "kanaIds": ["h-ra", "h-da"],
+          "note": "對比體驗：だ 舌尖貼得較重且憋氣；ら 舌尖只是輕輕一彈。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "そら", "romaji": "sora", "meaning": "天空"},
+        {"word": "とり", "romaji": "tori", "meaning": "小鳥"},
+        {"word": "よる", "romaji": "yoru", "meaning": "夜晚"},
+        {"word": "ラーメン", "romaji": "ra-men", "meaning": "拉麵"}
+      ]
+    },
+    {
+      "id": "drill-rhythm-n-yoon",
+      "title": "鼻音與拗音節奏：ん 與 きゃ／しゃ／ちゃ",
+      "category": "節拍與拗音",
+      "focusTip": "掌握日語「等拍節奏」就立刻地道！「ん」單獨佔滿一整拍鼻音（不可吞音）；拗音「きゃ・しゃ・ちゃ」則是兩個字合唸成「單一拍」，千萬別拆開唸成兩拍！",
+      "pairs": [
+        {
+          "kanaIds": ["h-n", "h-no"],
+          "note": "ん 純鼻音共鳴佔一拍；の 舌尖彈開接母音 o。"
+        },
+        {
+          "kanaIds": ["h-kya", "h-kyu", "h-kyo"],
+          "note": "き＋小ゃゅょ 快速合成一拍，注意 きゅ 不撅嘴、きょ 不滑音。"
+        },
+        {
+          "kanaIds": ["h-sha", "h-cha", "h-ja"],
+          "note": "しゃ 柔順一拍；ちゃ 清脆一拍；じゃ 帶濁音振動一拍。"
+        }
+      ],
+      "practiceWords": [
+        {"word": "ほん", "romaji": "hon", "meaning": "書本"},
+        {"word": "おちゃ", "romaji": "ocha", "meaning": "茶"},
+        {"word": "しゃしん", "romaji": "shashin", "meaning": "照片"},
+        {"word": "ジュース", "romaji": "ju-su", "meaning": "果汁"}
+      ]
+    }
+  ]
+}

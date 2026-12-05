@@ -52,7 +52,7 @@ function readJson(relPath) {
   }
 }
 
-function checkPngFile(relPath) {
+function checkPngFile(relPath, expectedSize = null) {
   const fullPath = path.join(ROOT, relPath);
   if (!fs.existsSync(fullPath)) {
     fail(`PNG 圖示不存在: ${relPath}`);
@@ -72,6 +72,10 @@ function checkPngFile(relPath) {
   const height = buf.readUInt32BE(20);
   if (width <= 0 || height <= 0) {
     fail(`PNG 尺寸異常 (${width}x${height}): ${relPath}`);
+    return false;
+  }
+  if (expectedSize && (width !== expectedSize.width || height !== expectedSize.height)) {
+    fail(`PNG 尺寸不符 (${relPath}): 預期 ${expectedSize.width}x${expectedSize.height}，實際 ${width}x${height}`);
     return false;
   }
   pass(`有效 PNG 圖示: ${relPath} (${width}x${height}, ${buf.length} bytes)`);
@@ -137,7 +141,7 @@ if (kanaJson) {
       else if (item.group === 'yoon' && item.script === 'katakana') groupCounts.yoon_k++;
 
       // 必要欄位檢查
-      const requiredStr = ['id', 'group', 'script', 'row', 'col', 'char', 'romaji', 'mnemonic', 'strokeHint'];
+      const requiredStr = ['id', 'group', 'script', 'row', 'col', 'char', 'romaji', 'mnemonic', 'strokeHint', 'mouthShape', 'pronunciationTip'];
       for (const f of requiredStr) {
         if (typeof item[f] !== 'string' || item[f].trim() === '') {
           missingFields.push(`${item.id}.${f}`);
@@ -357,6 +361,85 @@ if (confJson) {
 }
 
 // ---------------------------------------------------------------------------
+// 3.5 驗證 data/pronunciation-drills.json 與真人語音 audio/audio-manifest.json
+// ---------------------------------------------------------------------------
+section('3.5 發音辨析特訓與真人感語音檔 (pronunciation-drills.json & audio/)');
+const drillsJson = readJson('data/pronunciation-drills.json');
+if (drillsJson) {
+  if (!Array.isArray(drillsJson.drills) || drillsJson.drills.length < 8) {
+    fail(`pronunciation-drills.json 應至少 8 組特訓，實際為 ${Array.isArray(drillsJson.drills) ? drillsJson.drills.length : 0}`);
+  } else {
+    let badDrillRefs = [];
+    let pairTotal = 0;
+    for (const d of drillsJson.drills) {
+      if (!d.id || !d.title || !d.category || !d.focusTip || !Array.isArray(d.pairs)) {
+        fail(`發音特訓組欄位不完整: ${d?.id}`);
+        continue;
+      }
+      for (const p of d.pairs) {
+        pairTotal++;
+        for (const kid of p.kanaIds || []) {
+          if (!kanaMap.has(kid)) badDrillRefs.push(`${d.id}->${kid}`);
+        }
+      }
+    }
+    if (badDrillRefs.length === 0) pass(`發音辨析特訓共 ${drillsJson.drills.length} 組 / ${pairTotal} 對比組，全部 kanaIds 有效`);
+    else fail(`發音特訓無效 kanaIds: ${badDrillRefs.slice(0, 10).join(', ')}`);
+  }
+}
+
+function isValidMp3Buffer(buf) {
+  if (!buf || buf.length < 1024) return false;
+  // ID3 tag ("ID3") or MPEG audio frame sync (0xFF followed by 0xE0..0xFF)
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true;
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  return false;
+}
+
+const audioManifest = readJson('audio/audio-manifest.json');
+if (audioManifest) {
+  const uniqueFiles = new Set();
+  const missingAudio = [];
+  const invalidMp3 = [];
+  let totalBytes = 0;
+
+  for (const voiceKey of ['female', 'male']) {
+    const map = audioManifest[voiceKey];
+    if (!map || typeof map !== 'object') continue;
+    const entries = Object.entries(map);
+    pass(`audio-manifest.json [${voiceKey}] 映射條目數: ${entries.length}`);
+    for (const [, rel] of entries) {
+      const resolved = resolveLocalPath(rel);
+      if (!resolved) continue;
+      if (uniqueFiles.has(resolved)) continue;
+      uniqueFiles.add(resolved);
+      if (!fs.existsSync(resolved)) {
+        missingAudio.push(rel);
+      } else {
+        const buf = fs.readFileSync(resolved);
+        totalBytes += buf.length;
+        if (!isValidMp3Buffer(buf)) invalidMp3.push(`${rel} (${buf.length}B)`);
+      }
+    }
+  }
+
+  // 確認全部 208 個假名字元皆在 female 映射中
+  if (audioManifest.female && kanaMap.size > 0) {
+    const missingKanaAudio = [...kanaMap.values()]
+      .map((k) => k.char)
+      .filter((ch) => !audioManifest.female[ch]);
+    if (missingKanaAudio.length === 0) pass('audio-manifest.json [female] 完整涵蓋全部 208 個假名字元');
+    else fail(`audio-manifest.json [female] 遺漏假名: ${missingKanaAudio.slice(0, 10).join(', ')}`);
+  }
+
+  if (missingAudio.length === 0) pass(`所有 ${uniqueFiles.size} 個 MP3 真人音檔皆存在（總計 ${(totalBytes / 1024 / 1024).toFixed(2)} MB）`);
+  else fail(`缺少 MP3 音檔 (${missingAudio.length}): ${missingAudio.slice(0, 10).join(', ')}`);
+
+  if (invalidMp3.length === 0) pass(`所有 ${uniqueFiles.size} 個 MP3 皆 > 1KB 且具合法 ID3/MPEG 檔頭`);
+  else fail(`無效或過小 MP3 (${invalidMp3.length}): ${invalidMp3.slice(0, 10).join(', ')}`);
+}
+
+// ---------------------------------------------------------------------------
 // 4. 驗證 PWA Manifest 與圖示
 // ---------------------------------------------------------------------------
 section('4. PWA Manifest 與圖示 (manifest.json & icons/)');
@@ -375,12 +458,17 @@ if (manifest) {
   if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) {
     fail('manifest.json icons 陣列為空');
   } else {
+    let hasMaskable192 = false;
+    let hasMaskable512 = false;
     for (const ic of manifest.icons) {
       if (!ic.src) {
         fail('manifest icon 缺少 src');
         continue;
       }
       const rel = ic.src.replace(/^\.\//, '');
+      const purpose = String(ic.purpose || '');
+      if (purpose.includes('maskable') && rel.includes('192')) hasMaskable192 = true;
+      if (purpose.includes('maskable') && rel.includes('512')) hasMaskable512 = true;
       if (rel.endsWith('.png')) checkPngFile(rel);
       else {
         const full = path.join(ROOT, rel);
@@ -388,12 +476,35 @@ if (manifest) {
         else fail(`圖示檔案不存在或為空: ${rel}`);
       }
     }
+    if (hasMaskable192 && hasMaskable512) {
+      pass('manifest.json 包含 192 與 512 Android maskable 圖示設定');
+    } else {
+      fail(`manifest.json 缺少專用 maskable 圖示設定 (192=${hasMaskable192}, 512=${hasMaskable512})`);
+    }
+  }
+
+  if (manifest.id) {
+    pass(`manifest.json 包含 id: ${manifest.id}`);
+  } else {
+    fail('manifest.json 缺少 id 欄位');
+  }
+
+  if (Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 4) {
+    const urls = manifest.shortcuts.map((s) => s.url || '');
+    const allValid = manifest.shortcuts.every((s) => s.name && s.url);
+    const hasSpeak = urls.some((u) => u.includes('#speak'));
+    if (allValid && hasSpeak) pass(`manifest.json 包含 ${manifest.shortcuts.length} 個 PWA 快捷方式（含 #speak：${urls.join(', ')}）`);
+    else fail(`manifest.json shortcuts 缺少 name/url 或 #speak: ${urls.join(', ')}`);
+  } else {
+    fail('manifest.json 缺少至少 4 個 shortcuts 快捷方式（含今日作業/發音/手寫/測驗）');
   }
 }
 
-checkPngFile('icons/apple-touch-icon.png');
-checkPngFile('icons/icon-192.png');
-checkPngFile('icons/icon-512.png');
+checkPngFile('icons/apple-touch-icon.png', { width: 180, height: 180 });
+checkPngFile('icons/icon-192.png', { width: 192, height: 192 });
+checkPngFile('icons/icon-512.png', { width: 512, height: 512 });
+checkPngFile('icons/icon-maskable-192.png', { width: 192, height: 192 });
+checkPngFile('icons/icon-maskable-512.png', { width: 512, height: 512 });
 
 // ---------------------------------------------------------------------------
 // 5. 驗證 index.html 與資源連結
@@ -462,11 +573,29 @@ if (!fs.existsSync(swPath)) {
       fail(`sw.js 快取清單指向不存在的檔案: ${missingCached.join(', ')}`);
     }
 
-    // 確認關鍵資料檔皆被快取
-    const mustCache = ['./data/kana-data.json', './data/curriculum-plan.json', './data/confusables.json', './js/app.js', './css/styles.css'];
+    // 確認關鍵資料檔與 maskable 圖示皆被快取
+    const mustCache = [
+      './data/kana-data.json',
+      './data/curriculum-plan.json',
+      './data/confusables.json',
+      './data/pronunciation-drills.json',
+      './js/app.js',
+      './js/pronunciation.js',
+      './css/styles.css',
+      './icons/icon-maskable-192.png',
+      './icons/icon-maskable-512.png',
+    ];
     const notCached = mustCache.filter((p) => !uniqueUrls.includes(p));
-    if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、CSS 與 JS 檔案');
-    else warn(`sw.js 可能未預快取以下核心檔: ${notCached.join(', ')}`);
+    if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、發音模組、CSS、JS 與 Android maskable 圖示');
+    else fail(`sw.js 預快取清單缺少檔案: ${notCached.join(', ')}`);
+
+    // 確認快取版本號已升級至 v3+
+    const cacheMatch = swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
+    if (cacheMatch && /v[3-9]/i.test(cacheMatch[1])) {
+      pass(`sw.js 快取版本已升級至 v3+ (${cacheMatch[1]})`);
+    } else {
+      fail(`sw.js CACHE_NAME 尚未升級至 v3+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
+    }
   }
 }
 
@@ -491,6 +620,11 @@ if (!fs.existsSync(stylesPath)) {
 
   if (/@media\s*\(\s*min-width\s*:\s*768px\s*\)/i.test(css)) pass('styles.css 包含 iPad 響應式斷點 (min-width: 768px)');
   else warn('styles.css 未找到標準 min-width: 768px 斷點');
+
+  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid']) {
+    if (css.includes(selector)) pass(`styles.css 包含三裝置／發音／手寫筆規則 (${selector})`);
+    else fail(`styles.css 缺少三裝置／發音／手寫筆規則 (${selector})`);
+  }
 }
 
 // ---------------------------------------------------------------------------

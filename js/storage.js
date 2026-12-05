@@ -1,5 +1,10 @@
 const STORAGE_KEY = 'kanastep_state_v1';
+const DEVICE_PREFS_KEY = 'kanastep_device_prefs_v1';
 const SYNC_PREFIX = 'KANASTEP1:';
+
+const VALID_DEVICE_MODES = ['auto', 'iphone', 'ipad', 's24ultra'];
+const VALID_NIB_SIZES = ['fine', 'medium', 'bold'];
+const VALID_VOICES = ['female', 'male', 'system'];
 
 export function getLocalDateString(date = new Date()) {
   const y = date.getFullYear();
@@ -14,6 +19,105 @@ export function getYesterdayDateString(date = new Date()) {
   return getLocalDateString(prev);
 }
 
+// ---------- Local-only Device, Stylus & Voice Preferences (NOT synced across devices) ----------
+export function createDefaultDevicePrefs() {
+  return {
+    deviceMode: 'auto', // 'auto' | 'iphone' | 'ipad' | 's24ultra'
+    stylusOnly: false,
+    nibSize: null, // null = auto per device ('fine' on s24ultra/ipad, 'medium' on iphone)
+    voiceMode: 'female' // 'female' (七海) | 'male' (慶太) | 'system'
+  };
+}
+
+function normalizeDevicePrefs(raw) {
+  const base = createDefaultDevicePrefs();
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    deviceMode: VALID_DEVICE_MODES.includes(raw.deviceMode) ? raw.deviceMode : 'auto',
+    stylusOnly: Boolean(raw.stylusOnly),
+    nibSize: VALID_NIB_SIZES.includes(raw.nibSize) ? raw.nibSize : null,
+    voiceMode: VALID_VOICES.includes(raw.voiceMode) ? raw.voiceMode : 'female'
+  };
+}
+
+export function loadDevicePrefs() {
+  try {
+    const raw = window.localStorage.getItem(DEVICE_PREFS_KEY);
+    if (!raw) return createDefaultDevicePrefs();
+    return normalizeDevicePrefs(JSON.parse(raw));
+  } catch {
+    return createDefaultDevicePrefs();
+  }
+}
+
+export function saveDevicePrefs(prefs) {
+  const normalized = normalizeDevicePrefs(prefs);
+  try {
+    window.localStorage.setItem(DEVICE_PREFS_KEY, JSON.stringify(normalized));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function detectDevice() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return 'iphone';
+  }
+  const ua = navigator.userAgent || '';
+  const w = window.innerWidth || window.screen?.width || 390;
+  const h = window.innerHeight || window.screen?.height || 844;
+  const minDim = Math.min(w, h);
+  const maxDim = Math.max(w, h);
+
+  // Explicit Galaxy S24 Ultra / S Ultra models
+  if (/SM-S928|SM-S918|SM-S908|Galaxy\s*S2[234]\s*Ultra/i.test(ua)) {
+    return 's24ultra';
+  }
+
+  // Explicit iPad (including iPadOS desktop-class Safari reporting Macintosh + touch)
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)) {
+    return 'ipad';
+  }
+
+  // Explicit iPhone / iPod
+  if (/iPhone|iPod/i.test(ua)) {
+    return 'iphone';
+  }
+
+  // Android devices: distinguish tablet vs tall flagship phone (S24 Ultra)
+  if (/Android/i.test(ua)) {
+    if (minDim >= 650) return 'ipad';
+    return 's24ultra';
+  }
+
+  // Viewport fallback (e.g. responsive preview, headless testing, desktop browsers)
+  if (minDim >= 700) {
+    return 'ipad';
+  }
+  if (maxDim >= 890 && minDim <= 520) {
+    return 's24ultra';
+  }
+  return 'iphone';
+}
+
+export function resolveActiveDevice(prefs) {
+  const mode = prefs?.deviceMode || 'auto';
+  if (mode === 'iphone' || mode === 'ipad' || mode === 's24ultra') {
+    return mode;
+  }
+  return detectDevice();
+}
+
+export function resolveEffectiveNibSize(prefs, activeDevice) {
+  if (VALID_NIB_SIZES.includes(prefs?.nibSize)) {
+    return prefs.nibSize;
+  }
+  // Best default nib thickness per device: S Pen & Apple Pencil feel crispest with 'fine'
+  return activeDevice === 's24ultra' || activeDevice === 'ipad' ? 'fine' : 'medium';
+}
+
+// ---------- Learning Progress State (Synced across devices) ----------
 export function createDefaultState() {
   return {
     version: 1,
@@ -195,7 +299,7 @@ export function checkAndCompleteDay(state, dayNum) {
       state.unlockedDay = dayNum + 1;
     }
     saveState(state);
-    return true; // newly completed!
+    return true;
   }
   return false;
 }
@@ -340,7 +444,8 @@ export function getMasteredCount(state) {
   return Object.values(state.mastery || {}).filter((lvl) => lvl >= 2).length;
 }
 
-// UTF-8 safe Base64 encode/decode for cross-device iPhone <-> iPad sync codes
+// UTF-8 safe Base64 encode/decode for cross-device iPhone <-> iPad <-> Galaxy S24 Ultra sync codes
+// Explicitly excludes local devicePrefs so target devices keep their own deviceMode & stylus settings!
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
   let binary = '';
@@ -360,8 +465,8 @@ function base64ToUtf8(base64) {
 }
 
 export function exportSyncCode(state) {
-  const json = JSON.stringify(state);
-  return SYNC_PREFIX + utf8ToBase64(json);
+  const clean = normalizeState(state);
+  return SYNC_PREFIX + utf8ToBase64(JSON.stringify(clean));
 }
 
 export function importSyncCode(rawInput) {
@@ -392,13 +497,14 @@ export function importSyncCode(rawInput) {
     throw new Error('同步資料內容無效，無法還原');
   }
 
+  // Only updates learning progress state; DEVICE_PREFS_KEY is untouched!
   const normalized = normalizeState(parsed);
   saveState(normalized);
   return normalized;
 }
 
 export function exportBackupJson(state) {
-  return JSON.stringify(state, null, 2);
+  return JSON.stringify(normalizeState(state), null, 2);
 }
 
 export function importBackupJson(jsonText) {
