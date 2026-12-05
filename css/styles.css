@@ -150,6 +150,18 @@ a {
   }
 }
 
+@keyframes stylusSoftGlow {
+  0% {
+    box-shadow: 0 4px 12px var(--stylus-glow), 0 0 0 0 rgba(78, 110, 142, 0.34);
+  }
+  50% {
+    box-shadow: 0 4px 12px var(--stylus-glow), 0 0 0 7px rgba(78, 110, 142, 0);
+  }
+  100% {
+    box-shadow: 0 4px 12px var(--stylus-glow), 0 0 0 0 rgba(78, 110, 142, 0);
+  }
+}
+
 @keyframes gentleShake {
   0%, 100% {
     transform: translateX(0);
@@ -1307,12 +1319,43 @@ a {
   min-width: 0;
 }
 
+/* 手寫區頂部固定高度單行狀態列（嚴格 0px 版面位移，鎖定畫布座標不跳動） */
+.write-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.write-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.write-status-bar .badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* 米字格十字輔助線手寫畫布容器 */
 .canvas-wrapper {
   position: relative;
   width: 100%;
   max-width: 360px;
   aspect-ratio: 1 / 1;
+  flex-shrink: 0;
   margin: 0 auto;
   border-radius: var(--radius-xl);
   border: 2px solid var(--border-default);
@@ -1768,6 +1811,11 @@ a {
   border-color: var(--stylus-accent);
   color: var(--text-inverse);
   box-shadow: 0 4px 12px var(--stylus-glow);
+}
+
+/* 僅變化 box-shadow 柔光，嚴格零位移提醒（不動 width / height / margin / transform） */
+.stylus-toggle.pulse-hint {
+  animation: stylusSoftGlow 600ms var(--ease-out-soft) 1;
 }
 
 .nib-group {

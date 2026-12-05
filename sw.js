@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanastep-v4.0.0';
+const CACHE_NAME = 'kanastep-v4.1.0';
 const AUDIO_CACHE_NAME = 'kanastep-audio-v1';
 
 const PRECACHE_ASSETS = [

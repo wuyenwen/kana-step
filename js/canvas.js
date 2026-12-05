@@ -19,6 +19,7 @@ export class WritingCanvas {
     this.baseWidth = NIB_WIDTH_MAP[this.nibSize];
 
     this.hasDetectedPen = false;
+    this.lastPenActivityAt = 0;
     this.strokes = [];
     this.currentStroke = null;
     this.activePointerId = null;
@@ -148,17 +149,23 @@ export class WritingCanvas {
     if (!this._isPointerAllowed(e)) {
       if (e.cancelable) e.preventDefault();
       if (typeof this.onPalmRejected === 'function') {
-        this.onPalmRejected();
+        this.onPalmRejected({
+          hasStrokes: this.strokes.length > 0,
+          lastPenActivityAt: this.lastPenActivityAt
+        });
       }
       return;
     }
 
     if (e.cancelable) e.preventDefault();
 
-    if (e.pointerType === 'pen' && !this.hasDetectedPen) {
-      this.hasDetectedPen = true;
-      if (typeof this.onFirstPenDetect === 'function') {
-        this.onFirstPenDetect();
+    if (e.pointerType === 'pen') {
+      this.lastPenActivityAt = Date.now();
+      if (!this.hasDetectedPen) {
+        this.hasDetectedPen = true;
+        if (typeof this.onFirstPenDetect === 'function') {
+          this.onFirstPenDetect();
+        }
       }
     }
 
@@ -184,6 +191,9 @@ export class WritingCanvas {
     if (this.activePointerId !== e.pointerId || !this.currentStroke) return;
     if (!this._isPointerAllowed(e)) return;
     if (e.cancelable) e.preventDefault();
+    if (e.pointerType === 'pen') {
+      this.lastPenActivityAt = Date.now();
+    }
 
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
     const list = events && events.length > 0 ? events : [e];
@@ -203,6 +213,9 @@ export class WritingCanvas {
 
   _handlePointerUp(e) {
     if (this.activePointerId !== e.pointerId) return;
+    if (e.pointerType === 'pen') {
+      this.lastPenActivityAt = Date.now();
+    }
     try {
       if (this.canvas.hasPointerCapture && this.canvas.hasPointerCapture(e.pointerId)) {
         this.canvas.releasePointerCapture(e.pointerId);

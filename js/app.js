@@ -1377,16 +1377,7 @@ function getWriteKanaPool() {
 }
 
 function getWriteIdleHint() {
-  if (app.devicePrefs.stylusOnly) {
-    return '已開啟防手掌誤觸：請用 S Pen / Apple Pencil 描寫';
-  }
-  if (app.activeDevice === 's24ultra') {
-    return '在米字格內用 S Pen 或手指描寫';
-  }
-  if (app.activeDevice === 'ipad') {
-    return '在米字格內用 Apple Pencil 或手指描寫';
-  }
-  return '在米字格內用手指描寫練習';
+  return app.devicePrefs.stylusOnly ? '僅手寫筆模式' : '在米字格內描寫';
 }
 
 function updateStylusToolbarUI() {
@@ -1515,8 +1506,8 @@ function renderWriteView() {
       </aside>
 
       <div class="write-stage card">
-        <div class="row-between" style="width:100%;">
-          <span class="muted-text" id="write-stroke-status">${escapeHtml(getWriteIdleHint())}</span>
+        <div class="write-status-bar">
+          <span class="write-status-text muted-text" id="write-stroke-status">${escapeHtml(getWriteIdleHint())}</span>
           ${isCurrentWritten ? '<span class="badge badge-success">✓ 已練過</span>' : ''}
         </div>
 
@@ -1564,22 +1555,24 @@ function renderWriteView() {
       onChange: (count) => {
         const statusEl = document.getElementById('write-stroke-status');
         if (statusEl) {
-          statusEl.textContent = count > 0 ? `已寫 ${count} 筆 — 寫完按「完成這字 ✓」` : getWriteIdleHint();
+          statusEl.textContent = count > 0 ? `已寫 ${count} 筆` : getWriteIdleHint();
         }
       },
-      onFirstPenDetect: () => {
-        if (!app.devicePrefs.stylusOnly) {
-          showToast('🖊️ 偵測到手寫筆！可開啟「防手掌誤觸」避免手掌壓到畫布', 3200);
-        }
-      },
-      onPalmRejected: () => {
+      onPalmRejected: ({ hasStrokes, lastPenActivityAt } = {}) => {
+        // Completely silent during active stylus writing; never alter status text or show toast!
         const now = Date.now();
-        if (now - app.lastPalmNoticeAt > 2500) {
-          app.lastPalmNoticeAt = now;
-          const statusEl = document.getElementById('write-stroke-status');
-          if (statusEl) {
-            statusEl.textContent = '已忽略手掌觸控（僅手寫筆模式開啟中）';
-          }
+        const recentPen = lastPenActivityAt && now - lastPenActivityAt < 2000;
+        if (hasStrokes || recentPen) return;
+        if (now - app.lastPalmNoticeAt < 1200) return;
+        app.lastPalmNoticeAt = now;
+
+        const btn = document.getElementById('stylus-only-btn');
+        if (btn) {
+          btn.classList.remove('pulse-hint');
+          // Restart zero-shift glow pulse cleanly
+          void btn.offsetWidth;
+          btn.classList.add('pulse-hint');
+          setTimeout(() => btn.classList.remove('pulse-hint'), 600);
         }
       }
     });
@@ -2662,11 +2655,6 @@ function bindGlobalEvents() {
           app.writingCanvas.setStylusOnly(app.devicePrefs.stylusOnly);
         }
         updateStylusToolbarUI();
-        showToast(
-          app.devicePrefs.stylusOnly
-            ? '🖊️ 已開啟防手掌誤觸（僅接受 S Pen / Apple Pencil）'
-            : '✋ 已關閉防手掌誤觸（手指與手寫筆皆可書寫）'
-        );
         break;
       }
 
@@ -2679,8 +2667,6 @@ function bindGlobalEvents() {
             app.writingCanvas.setNibSize(nib);
           }
           updateStylusToolbarUI();
-          const nibNames = { fine: '細筆尖（S Pen / Pencil）', medium: '中等筆尖', bold: '粗筆尖（手指）' };
-          showToast(`✍️ 已切換為${nibNames[nib]}`);
         }
         break;
       }

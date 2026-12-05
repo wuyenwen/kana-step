@@ -596,12 +596,12 @@ if (!fs.existsSync(swPath)) {
     if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、語音索引、發音與雲端同步模組、CSS、JS 與 Android maskable 圖示');
     else fail(`sw.js 預快取清單缺少檔案: ${notCached.join(', ')}`);
 
-    // 確認快取版本號已升級至 v4+
+    // 確認快取版本號已升級至 v4.1+
     const cacheMatch = swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-    if (cacheMatch && /v[4-9]/i.test(cacheMatch[1])) {
-      pass(`sw.js 快取版本已升級至 v4+ (${cacheMatch[1]})`);
+    if (cacheMatch && /v(?:4\.[1-9]|[5-9])/i.test(cacheMatch[1])) {
+      pass(`sw.js 快取版本已升級至 v4.1+ (${cacheMatch[1]})`);
     } else {
-      fail(`sw.js CACHE_NAME 尚未升級至 v4+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
+      fail(`sw.js CACHE_NAME 尚未升級至 v4.1+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
     }
 
     // 確認跨網域請求直接放行（不攔截 script.google.com）
@@ -635,9 +635,9 @@ if (!fs.existsSync(stylesPath)) {
   if (/@media\s*\(\s*min-width\s*:\s*768px\s*\)/i.test(css)) pass('styles.css 包含 iPad 響應式斷點 (min-width: 768px)');
   else warn('styles.css 未找到標準 min-width: 768px 斷點');
 
-  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid', '.cloud-sync-card', '.top-cloud-dot']) {
-    if (css.includes(selector)) pass(`styles.css 包含三裝置／發音／手寫筆／雲端同步規則 (${selector})`);
-    else fail(`styles.css 缺少規則 (${selector})`);
+  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid', '.cloud-sync-card', '.top-cloud-dot', '.write-status-bar', '.write-status-text', '.stylus-toggle.pulse-hint']) {
+    if (css.includes(selector)) pass(`styles.css 包含關鍵樣式規則 (${selector})`);
+    else fail(`styles.css 缺少關鍵樣式規則 (${selector})`);
   }
 }
 

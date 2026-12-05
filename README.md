@@ -210,7 +210,7 @@ node tests/verify-data.mjs
 kana-step/
 ├── index.html                    # PWA 入口頁面（含 5 分頁導覽、同步微指示燈與安裝提示列）
 ├── manifest.json                 # Web App Manifest（含 maskable 圖示與 4 組桌面快捷方式）
-├── sw.js                         # Service Worker v4.0.0（23 項預快取＋MP3 Cache-First＋放行跨網域）
+├── sw.js                         # Service Worker v4.1.0（23 項預快取＋MP3 Cache-First＋放行跨網域）
 ├── README.md                     # 部署與三裝置／發音特訓／Google Drive 同步指南（本檔案）
 ├── google-apps-script/
 │   └── Code.gs                   # Google Apps Script 端點（自動存於 /日文學習/KanaStep/progress.json）
