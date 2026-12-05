@@ -180,6 +180,7 @@
 1. **同步碼同步**：點 **「📋 一鍵複製同步碼」**（產生 `KANASTEP1:...`），傳到另一台裝置展開同區塊貼入並點 **「✨ 貼上同步碼還原」**。
 2. **`.json` 備份檔**：點 **「⬇️ 下載 .json 備份」** 存入雲端或本機檔案，在另一台裝置點 **「📂 匯入 .json 檔」** 還原。
 3. **重置進度**：視窗最下方提供需點擊兩次確認的 **「重置所有學習紀錄」** 功能，避免誤觸清除。
+4. **查看版本與檢查更新**：設定視窗標題旁與最底部皆清楚顯示目前 App 版本號（例如 `v4.3.0`）與執行模式，點選底部 **「🔄 檢查更新」** 可立即檢查並套用最新離線 PWA 版本。
 
 ---
 
@@ -211,7 +212,7 @@ node tests/verify-data.mjs
 kana-step/
 ├── index.html                    # PWA 入口頁面（含 5 分頁導覽、同步微指示燈與安裝提示列）
 ├── manifest.json                 # Web App Manifest（含 maskable 圖示與 4 組桌面快捷方式）
-├── sw.js                         # Service Worker v4.2.0（23 項預快取＋MP3 Cache-First＋放行跨網域）
+├── sw.js                         # Service Worker v4.3.0（23 項預快取＋MP3 Cache-First＋放行跨網域＋即時更新）
 ├── README.md                     # 部署與三裝置／發音特訓／Google Drive 同步指南（本檔案）
 ├── google-apps-script/
 │   └── Code.gs                   # Google Apps Script 端點（自動存於 /日文學習/KanaStep/progress.json）

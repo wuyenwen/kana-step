@@ -39,6 +39,8 @@ import {
   isDriveConfigured
 } from './drive-sync.js';
 
+export const APP_VERSION = '4.3.0';
+
 const VALID_VIEWS = ['today', 'chart', 'speak', 'write', 'quiz'];
 
 const DEVICE_LABELS = {
@@ -2358,7 +2360,10 @@ function renderSyncModal() {
 
   dialog.innerHTML = `
     <div class="row-between">
-      <h2 id="sync-modal-title" style="margin-bottom:0;">設定與三裝置同步</h2>
+      <div class="row-actions" style="gap: 8px;">
+        <h2 id="sync-modal-title" style="margin-bottom:0;">設定與三裝置同步</h2>
+        <span class="badge version-badge" id="app-version-badge">v${APP_VERSION}</span>
+      </div>
       <button type="button" class="icon-btn" data-close-modal="sync-modal" aria-label="關閉設定視窗">✕</button>
     </div>
 
@@ -2456,7 +2461,82 @@ function renderSyncModal() {
         </button>
       </div>
     </div>
+
+    <footer class="app-version-footer" id="app-version-footer">
+      <div class="app-version-meta">
+        <span>KanaStep 五十音日常 · v${APP_VERSION}</span>
+        <small class="muted-text">${app.isStandalone ? 'PWA 模式' : '瀏覽器模式'}</small>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-action="check-app-update">🔄 檢查更新</button>
+    </footer>
   `;
+}
+
+async function checkAppUpdate() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+    return;
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+      return;
+    }
+
+    const activateWaiting = (worker) => {
+      if (!worker) return;
+      let reloading = false;
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          if (reloading) return;
+          reloading = true;
+          window.location.reload();
+        },
+        { once: true }
+      );
+      showToast('🔄 發現新版本，正在更新套用…', 3000);
+      worker.postMessage({ type: 'SKIP_WAITING' });
+    };
+
+    await reg.update();
+
+    if (reg.waiting) {
+      activateWaiting(reg.waiting);
+      return;
+    }
+
+    if (reg.installing) {
+      const installing = reg.installing;
+      let resolved = false;
+      const fallbackTimer = setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+        }
+      }, 2500);
+
+      installing.addEventListener('statechange', () => {
+        if (resolved) return;
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          resolved = true;
+          clearTimeout(fallbackTimer);
+          activateWaiting(installing);
+        } else if (installing.state === 'redundant') {
+          resolved = true;
+          clearTimeout(fallbackTimer);
+          showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+        }
+      });
+      return;
+    }
+
+    showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+  } catch {
+    showToast(`✨ 目前已是最新版本 v${APP_VERSION}`);
+  }
 }
 
 async function copySyncCodeToClipboard() {
@@ -3178,6 +3258,11 @@ function bindGlobalEvents() {
         } catch (err) {
           showToast(err?.message || '雲端設定碼匯入失敗', 3200);
         }
+        break;
+      }
+
+      case 'check-app-update': {
+        checkAppUpdate();
         break;
       }
 

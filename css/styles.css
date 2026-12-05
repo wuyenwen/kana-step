@@ -2533,6 +2533,47 @@ a {
   min-height: var(--touch-min);
 }
 
+/* 設定彈窗版本標籤與頁尾檢查更新列 */
+.version-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-washi-subtle);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.app-version-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  padding-top: var(--space-4);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.app-version-footer .btn {
+  min-height: var(--touch-min);
+  padding: 8px 14px;
+  font-size: var(--text-xs);
+  flex-shrink: 0;
+}
+
 /* --------------------------------------------------------------------------
    11. Responsive — Compact & Small Phones (<= 430px / <= 380px)
    確保 390px iPhone 與 412px Galaxy S24 Ultra 頂部列含裝置標籤零溢出

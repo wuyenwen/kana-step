@@ -596,12 +596,20 @@ if (!fs.existsSync(swPath)) {
     if (notCached.length === 0) pass('sw.js 已涵蓋所有核心 JSON、語音索引、發音與雲端同步模組、CSS、JS 與 Android maskable 圖示');
     else fail(`sw.js 預快取清單缺少檔案: ${notCached.join(', ')}`);
 
-    // 確認快取版本號已升級至 v4.2+
-    const cacheMatch = swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
-    if (cacheMatch && /v(?:4\.[2-9]|[5-9])/i.test(cacheMatch[1])) {
-      pass(`sw.js 快取版本已升級至 v4.2+ (${cacheMatch[1]})`);
+    // 確認快取版本號與 js/app.js 的 APP_VERSION 嚴格一致（v4.3.0+）
+    const cacheMatch = swText.match(/CACHE_NAME\s*=\s*['"]kanastep-v([0-9]+\.[0-9]+\.[0-9]+)['"]/);
+    const appJsText = fs.existsSync(path.join(ROOT, 'js/app.js')) ? fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8') : '';
+    const appVerMatch = appJsText.match(/export\s+const\s+APP_VERSION\s*=\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/);
+    if (cacheMatch && appVerMatch && cacheMatch[1] === appVerMatch[1]) {
+      pass(`sw.js (kanastep-v${cacheMatch[1]}) 與 js/app.js (APP_VERSION=${appVerMatch[1]}) 版本完全一致`);
     } else {
-      fail(`sw.js CACHE_NAME 尚未升級至 v4.2+: ${cacheMatch ? cacheMatch[1] : '未找到'}`);
+      fail(`版本不一致或缺失: sw.js=${cacheMatch ? cacheMatch[1] : '未找到'}, app.js=${appVerMatch ? appVerMatch[1] : '未找到'}`);
+    }
+
+    if (swText.includes('SKIP_WAITING')) {
+      pass('sw.js 支援 SKIP_WAITING 即時更新訊息');
+    } else {
+      fail('sw.js 缺少 SKIP_WAITING 訊息處理');
     }
 
     // 確認跨網域請求直接放行（不攔截 script.google.com）
@@ -635,7 +643,7 @@ if (!fs.existsSync(stylesPath)) {
   if (/@media\s*\(\s*min-width\s*:\s*768px\s*\)/i.test(css)) pass('styles.css 包含 iPad 響應式斷點 (min-width: 768px)');
   else warn('styles.css 未找到標準 min-width: 768px 斷點');
 
-  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid', '.cloud-sync-card', '.top-cloud-dot', '.write-status-bar', '.write-status-text', '.stylus-toggle.pulse-hint', '.advanced-backup-details']) {
+  for (const selector of ['data-device="s24ultra"', 'data-device="ipad"', '.device-switcher', '.stylus-toolbar', '.voice-switcher', '.pronunciation-box', '.speak-layout', '.record-panel', '.drill-grid', '.cloud-sync-card', '.top-cloud-dot', '.write-status-bar', '.write-status-text', '.stylus-toggle.pulse-hint', '.advanced-backup-details', '.version-badge', '.app-version-footer']) {
     if (css.includes(selector)) pass(`styles.css 包含關鍵樣式規則 (${selector})`);
     else fail(`styles.css 缺少關鍵樣式規則 (${selector})`);
   }

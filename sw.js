@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanastep-v4.2.0';
+const CACHE_NAME = 'kanastep-v4.3.0';
 const AUDIO_CACHE_NAME = 'kanastep-audio-v1';
 
 const PRECACHE_ASSETS = [
@@ -46,6 +46,12 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
